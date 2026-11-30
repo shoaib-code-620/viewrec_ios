@@ -92,6 +92,23 @@ class GuideStore {
       Navigator.of(context).push(PageRouteBuilder(opaque: true, transitionDuration: kMed, pageBuilder: (_, __, ___) => const GuideTourScreen(), transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c)));
 }
 
+/// The steps of the real workflow, in order. The Get started checklist on Home and the welcome page both use these words.
+const kWorkflowSteps = <String>[
+  'Set up your business profile',
+  'Add your logo',
+  'Get your business verified',
+  'Connect an account',
+  'Add a card for after your trial',
+  'Add your customers',
+  'Make a group of customers',
+  'Set your reminders',
+  'Send your first invitations',
+  'Collect your first testimonial',
+  'Approve your first testimonial',
+  'Publish your first video',
+  'Put your reviews on your website',
+];
+
 const _tourPages = <(IconData, String, String, Color)>[
   (Icons.people_alt_rounded, 'Add your customers', 'Import or add the people you have worked with. They are the ones who will review you.', Color(0xFF3E94F5)),
   (Icons.send_rounded, 'Send them a link', 'Text, email, WhatsApp or a QR code. Nothing to install, and they do not need to log in.', Color(0xFF0FA386)),

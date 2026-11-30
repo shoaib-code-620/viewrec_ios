@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'help.dart';
@@ -71,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white24),
-                child: const Avatar('Hartley Roofing', size: 60),
+                child: Avatar(myBusiness, size: 60),
               ),
               const SizedBox(width: 16),
               Expanded(

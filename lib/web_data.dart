@@ -957,4 +957,7 @@ class ApiWebRepo implements WebRepo {
   }
 }
 
-final WebRepo webRepo = usingMock ? MockWebRepo() : ApiWebRepo(apiBaseUrl);
+/// The website tools (groups, calendar, templates, gallery, embeds, team, support and so on) stay sample data until the server has them.
+/// Build with `--dart-define=WEB_TOOLS_API=true` once it does.
+const _webToolsApi = bool.fromEnvironment('WEB_TOOLS_API');
+final WebRepo webRepo = (usingMock || !_webToolsApi) ? MockWebRepo() : ApiWebRepo(apiBaseUrl);

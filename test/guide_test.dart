@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:viewrec/guide.dart';
+import 'package:viewrec/screens/story_peek.dart';
+import 'package:viewrec/screens/welcome.dart';
 import 'package:viewrec/shell.dart';
 import 'package:viewrec/theme.dart';
 
@@ -102,6 +104,46 @@ void main() {
     await t.tap(find.byKey(const ValueKey('tour_skip')));
     await _pumpFor(t, 800);
     expect(GuideStore.pendingTour, isFalse);
+    await _finish(t);
+  });
+
+  testWidgets('The welcome page shows three promises, and Read more adds every step of the workflow', (t) async {
+    await _setup(t);
+    await t.pumpWidget(MaterialApp(theme: buildTheme(dark: false), home: const WelcomeScreen()));
+    await _pumpFor(t, 2500);
+    final list = find.byType(Scrollable).first;
+    await t.scrollUntilVisible(find.byKey(const ValueKey('welcome_more')), 300, scrollable: list);
+    expect(find.text('Nothing for your customer to install'), findsOneWidget);
+    expect(find.text('Add your logo'), findsNothing, reason: 'the steps are folded away until Read more');
+    await t.ensureVisible(find.byKey(const ValueKey('welcome_more')));
+    await _pumpFor(t, 300);
+    await t.tap(find.byKey(const ValueKey('welcome_more')));
+    await _pumpFor(t, 800);
+    expect(find.text('Read less'), findsOneWidget);
+    for (final step in kWorkflowSteps) {
+      await t.scrollUntilVisible(find.text(step), 200, scrollable: list);
+      expect(find.text(step), findsOneWidget, reason: step);
+    }
+    expect(kWorkflowSteps.length, 13);
+    await _finish(t);
+  });
+
+  testWidgets('Press and hold a story circle: the story pops up, and it closes when you let go', (t) async {
+    await _setup(t);
+    await t.pumpWidget(MaterialApp(theme: buildTheme(dark: false), home: const Shell(initialIndex: 0)));
+    await _pumpFor(t, 3000);
+    expect(find.byKey(const ValueKey('story_peek')), findsNothing);
+    final gesture = await t.startGesture(t.getCenter(find.text('Brightside Dental').first) - const Offset(0, 40));
+    await _pumpFor(t, 900);
+    expect(find.byKey(const ValueKey('story_peek')), findsOneWidget, reason: 'held: the story is shown');
+    expect(find.text('New patients welcome this month'), findsOneWidget);
+    await _pumpFor(t, 3400);
+    expect(find.text('Meet Dr. Hall and the team'), findsOneWidget, reason: 'it moves on to the next slide while held');
+    await gesture.up();
+    await _pumpFor(t, 600);
+    expect(find.byKey(const ValueKey('story_peek')), findsNothing, reason: 'let go: it closes');
+    expect(StoryPeek.showing, isFalse);
+    // a plain tap still opens the full story viewer
     await _finish(t);
   });
 }

@@ -52,7 +52,8 @@ void main() {
     expect(find.text('@hartleyroofing'), findsWidgets);
     expect(find.text('Likes'), findsOneWidget, reason: 'the total likes is in the header');
     expect(find.text('Edit profile'), findsOneWidget);
-    await t.scrollUntilVisible(find.byIcon(Icons.favorite_rounded), 300, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await _pump(t, 600);
     expect(find.byIcon(Icons.favorite_rounded), findsWidgets, reason: 'each post shows its likes');
     expect(find.text('Follow'), findsNothing, reason: 'you do not follow yourself');
     await _finish(t);
@@ -80,7 +81,7 @@ void main() {
     expect(find.text('Search businesses and reviews'), findsNothing, reason: 'back to the feed');
     await t.binding.handlePopRoute();
     await _pump(t, 1500);
-    final instaFade = find.ancestor(of: find.byIcon(Icons.add_box_outlined), matching: find.byType(AnimatedOpacity)).first;
+    final instaFade = find.ancestor(of: find.byIcon(Icons.explore_outlined), matching: find.byType(AnimatedOpacity)).first;
     expect(t.widget<AnimatedOpacity>(instaFade).opacity, 0, reason: 'back on Home: the Instagram-style bar has slid away');
     expect(_visible(t, 'Reviews'), isTrue);
     await _finish(t);

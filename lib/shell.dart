@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import './icons.dart';
@@ -9,6 +10,7 @@ import 'liquid_bar.dart';
 import 'motion.dart';
 import 'order_store.dart';
 import 'guide.dart';
+import 'identity.dart';
 import 'theme.dart';
 import 'theme_controller.dart';
 import 'widgets.dart';
@@ -77,8 +79,13 @@ class ShellState extends State<Shell> {
   bool _exitArmed = false; // after one Back press on Home, a second one within 2 seconds leaves the app
   Timer? _exitTimer;
 
+  void _nameChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    businessName.removeListener(_nameChanged);
     _exitTimer?.cancel();
     super.dispose();
   }
@@ -101,6 +108,8 @@ class ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _loadUnreadNotifications();
+    businessName.addListener(_nameChanged);
+    loadIdentity();
     GuideStore.load();
     if (GuideStore.pendingTour) {
       // Someone just signed in or started the trial: show the welcome tour once.
@@ -290,7 +299,7 @@ class ShellState extends State<Shell> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  overview ? 'Hartley Roofing' : sec.title,
+                  overview ? myBusiness : sec.title,
                   maxLines: 1,
                   style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.15),
                 ),
@@ -367,7 +376,25 @@ class ShellState extends State<Shell> {
             label: label,
             button: true,
             selected: on,
-            child: SizedBox(height: 54, child: Center(child: AnimatedSwitcher(duration: kFast, switchInCurve: Curves.easeOutBack, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: KeyedSubtree(key: ValueKey(on), child: icon(on))))),
+            child: SizedBox(
+              height: 58,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                AnimatedScale(
+                  scale: on ? 1.14 : 1,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutBack,
+                  child: AnimatedSwitcher(duration: kFast, switchInCurve: Curves.easeOutBack, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: KeyedSubtree(key: ValueKey(on), child: icon(on))),
+                ),
+                const SizedBox(height: 4),
+                AnimatedContainer(
+                  duration: kMed,
+                  curve: kCurve,
+                  width: on ? 5 : 0,
+                  height: on ? 5 : 0,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7)])),
+                ),
+              ]),
+            ),
           ),
         ),
       );
@@ -387,16 +414,38 @@ class ShellState extends State<Shell> {
             padding: EdgeInsets.only(bottom: bottom),
             decoration: BoxDecoration(color: C.surface.withValues(alpha: C.dark ? 0.82 : 0.9), border: Border(top: BorderSide(color: C.border))),
             child: Row(children: [
-              item('Feed', (on) => Icon(on ? Icons.home_rounded : Icons.home_outlined, size: 28, color: C.text), 0),
-              item('Explore', (on) => Icon(on ? Icons.manage_search_rounded : Icons.search_rounded, size: 28, color: C.text), 1),
-              item('Create', (on) => Icon(Icons.add_box_outlined, size: 27, color: C.text), 4, onTap: () => showCreateSheet(context)),
-              item('Reels', (on) => Icon(Icons.slow_motion_video_outlined, size: 27, color: C.text), 2, onTap: _openReels),
+              item('Feed', (on) => Icon(on ? Icons.home_rounded : Icons.home_outlined, size: 29, color: C.text), 0),
+              item('Explore', (on) => Icon(on ? Icons.explore_rounded : Icons.explore_outlined, size: 29, color: C.text), 1),
+              item(
+                'Create',
+                (on) => Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: const LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7)]),
+                    boxShadow: [BoxShadow(color: const Color(0xFFEE2A7B).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                  ),
+                  child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+                ),
+                4,
+                onTap: () => showCreateSheet(context),
+              ),
+              item('Reels', (on) => Icon(Icons.movie_filter_outlined, size: 29, color: C.text), 2, onTap: _openReels),
               item(
                 'Your profile',
                 (on) => Container(
                   padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? C.text : Colors.transparent, width: 2)),
-                  child: const Avatar('Hartley Roofing', size: 26),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: on ? null : const SweepGradient(colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7), Color(0xFFF9CE34)]),
+                    border: on ? Border.all(color: C.text, width: 2) : null,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(1.5),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: C.surface),
+                    child: Avatar(myBusiness, size: 24),
+                  ),
                 ),
                 3,
               ),
@@ -697,8 +746,27 @@ class _MoreGridState extends State<_MoreGrid> {
 }
 
 /// "Get video link" sheet: copy / SMS / email / WhatsApp / preview / custom invitation.
-void showVideoLinkSheet(BuildContext context) {
-  const link = 'https://viewrec.com/r/demo';
+/// Opens the phone's own messages, email or WhatsApp with the video link already written in, or copies the link when that app is not there.
+Future<void> shareVideoLink(BuildContext context, String channel, {String link = 'https://viewrec.com/r/demo'}) async {
+  final text = 'Hi, would you record a short video about your experience? It takes two minutes and needs no account: $link';
+  final uri = switch (channel) {
+    'sms' => Uri(scheme: 'sms', queryParameters: {'body': text}),
+    'email' => Uri(scheme: 'mailto', queryParameters: {'subject': 'A quick favour', 'body': text}),
+    _ => Uri.https('wa.me', '/', {'text': text}),
+  };
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false;
+  }
+  if (!ok) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) showMsg(context, 'No app opened, so the message is copied. Paste it where you want.');
+  }
+}
+
+void showVideoLinkSheet(BuildContext context, {String link = 'https://viewrec.com/r/demo'}) {
   showSheet(
     context,
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -712,22 +780,31 @@ void showVideoLinkSheet(BuildContext context) {
         child: Row(children: [
           Icon(PIconsRegular.link, size: 18, color: C.muted),
           const SizedBox(width: 10),
-          const Expanded(child: Text(link, style: TextStyle(fontFamily: 'monospace', fontSize: 13))),
+          Expanded(child: Text(link, style: const TextStyle(fontFamily: 'monospace', fontSize: 13))),
         ]),
       ),
       const SizedBox(height: 14),
       AppButton('Copy video link', icon: PIconsRegular.copy, onTap: () {
-        Clipboard.setData(const ClipboardData(text: link));
+        Clipboard.setData(ClipboardData(text: link));
         Navigator.pop(context);
         showMsg(context, 'Link copied');
       }),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: AppButton('SMS', icon: PIconsRegular.chatText, style: BtnStyle.ghost, small: true, onTap: () => Navigator.pop(context))),
+        Expanded(child: AppButton('SMS', icon: PIconsRegular.chatText, style: BtnStyle.ghost, small: true, onTap: () {
+          Navigator.pop(context);
+          shareVideoLink(context, 'sms', link: link);
+        })),
         const SizedBox(width: 8),
-        Expanded(child: AppButton('Email', icon: PIconsRegular.envelopeSimple, style: BtnStyle.ghost, small: true, onTap: () => Navigator.pop(context))),
+        Expanded(child: AppButton('Email', icon: PIconsRegular.envelopeSimple, style: BtnStyle.ghost, small: true, onTap: () {
+          Navigator.pop(context);
+          shareVideoLink(context, 'email', link: link);
+        })),
         const SizedBox(width: 8),
-        Expanded(child: AppButton('WhatsApp', icon: PIconsRegular.whatsappLogo, style: BtnStyle.ghost, small: true, onTap: () => Navigator.pop(context))),
+        Expanded(child: AppButton('WhatsApp', icon: PIconsRegular.whatsappLogo, style: BtnStyle.ghost, small: true, onTap: () {
+          Navigator.pop(context);
+          shareVideoLink(context, 'whatsapp', link: link);
+        })),
       ]),
       const SizedBox(height: 8),
       AppButton('Send custom invitation', icon: PIconsRegular.paperPlaneTilt, onTap: () {

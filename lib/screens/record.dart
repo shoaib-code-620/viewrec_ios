@@ -59,6 +59,9 @@ class _RecordScreenState extends State<RecordScreen> {
   int rating = 0;
   final tags = <String>{};
   String? avatarId;
+  /// The customer's name, and where they allow the business to use the video: 'website', 'social' and 'marketing'.
+  final nameCtl = TextEditingController();
+  final uses = <String>{};
   /// The face the customer built to look like themselves. Used when [avatarId] is 'me'.
   AvatarSpec mySpec = const AvatarSpec();
 
@@ -68,6 +71,7 @@ class _RecordScreenState extends State<RecordScreen> {
 
   @override
   void dispose() {
+    nameCtl.dispose();
     timer?.cancel();
     cam?.dispose();
     player?.dispose();
@@ -195,6 +199,8 @@ class _RecordScreenState extends State<RecordScreen> {
     try {
       await repo.uploadVideo(
         f,
+        clientName: nameCtl.text.trim(),
+        uses: Set.of(uses),
         inviteToken: demoInviteToken,
         duration: _fmt(_lastLength),
         agreedAt: agreedAt ?? DateTime.now().toIso8601String(),
@@ -288,11 +294,30 @@ class _RecordScreenState extends State<RecordScreen> {
                 Expanded(child: Text(p, style: const TextStyle(fontSize: 14))),
               ]),
             ),
+          const SizedBox(height: 14),
+          Field('Your name', hint: 'First and last name', controller: nameCtl, onChanged: (_) => setState(() {})),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Where can they use your video?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted)),
+          ),
+          const SizedBox(height: 4),
+          for (final o in const [('website', 'On their website'), ('social', 'On social media'), ('marketing', 'In their marketing')])
+            SwitchListTile(
+              key: ValueKey('use_${o.$1}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(o.$2, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              value: uses.contains(o.$1),
+              onChanged: (v) => setState(() => v ? uses.add(o.$1) : uses.remove(o.$1)),
+            ),
+          if (uses.isEmpty && nameCtl.text.trim().length >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Muted('Choose at least one place to continue.', size: 12.5)),
         ]),
-        bottom: AppButton('I agree, continue', icon: Icons.arrow_forward_rounded, onTap: () {
-          agreedAt = DateTime.now().toIso8601String();
-          setState(() => stage = Stage.rate);
-        }),
+        bottom: AppButton('I agree, continue', icon: Icons.arrow_forward_rounded, onTap: (nameCtl.text.trim().length < 2 || uses.isEmpty)
+            ? null
+            : () {
+                agreedAt = DateTime.now().toIso8601String();
+                setState(() => stage = Stage.rate);
+              }),
       );
 
   // 2. star rating

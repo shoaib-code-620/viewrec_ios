@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
+import '../repo.dart';
 import '../guide.dart';
 import '../shell.dart';
 import '../theme.dart';
@@ -16,21 +17,19 @@ void _enter(BuildContext context) {
 class SignInScreen extends StatelessWidget {
   const SignInScreen({super.key});
 
-  void _email(BuildContext context) => showSheet(
-        context,
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const H2('Continue with email'),
-          const SizedBox(height: 14),
-          const Field('Email', initial: 'demo@viewrec.com', keyboard: TextInputType.emailAddress),
-          const Field('Password', initial: 'password'),
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => showMsg(context, 'Reset link sent'), child: const Text('Forgot password?'))),
-          const SizedBox(height: 6),
-          AppButton('Sign in', onTap: () {
-            Navigator.pop(context);
-            _enter(context);
-          }),
-        ]),
-      );
+  void _email(BuildContext context) => showSheet(context, _EmailForm(onDone: () {
+        Navigator.pop(context);
+        _enter(context);
+      }));
+
+  /// Google and Apple need the real sign-in service. With sample data they go straight in; against a server they say so.
+  void _social(BuildContext context, String provider) {
+    if (usingServer) {
+      showMsg(context, '$provider sign-in is not connected yet. Use your email for now.');
+    } else {
+      _enter(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -60,7 +59,7 @@ class SignInScreen extends StatelessWidget {
                     background: C.dark ? C.surface : Colors.white,
                     foreground: C.text,
                     border: C.border,
-                    onTap: () => _enter(context),
+                    onTap: () => _social(context, 'Google'),
                   ),
                   const SizedBox(height: 12),
                   _ProviderButton(
@@ -69,7 +68,7 @@ class SignInScreen extends StatelessWidget {
                     leading: Icon(Icons.apple, size: 24, color: C.dark ? Colors.black : Colors.white),
                     background: C.dark ? Colors.white : Colors.black,
                     foreground: C.dark ? Colors.black : Colors.white,
-                    onTap: () => _enter(context),
+                    onTap: () => _social(context, 'Apple'),
                   ),
                   const SizedBox(height: 12),
                   _ProviderButton(
@@ -89,6 +88,63 @@ class SignInScreen extends StatelessWidget {
           ),
         ]),
       );
+}
+
+/// Email and password. With sample data any email and password go in; against a server the server decides.
+class _EmailForm extends StatefulWidget {
+  final VoidCallback onDone;
+  const _EmailForm({required this.onDone});
+  @override
+  State<_EmailForm> createState() => _EmailFormState();
+}
+
+class _EmailFormState extends State<_EmailForm> {
+  final email = TextEditingController(text: 'demo@viewrec.com');
+  final password = TextEditingController(text: 'password');
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await repo.signIn(email.text, password.text);
+      if (mounted) widget.onDone();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const H2('Continue with email'),
+        const SizedBox(height: 14),
+        Field('Email', controller: email, keyboard: TextInputType.emailAddress),
+        Field('Password', controller: password),
+        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => showMsg(context, 'Reset link sent'), child: const Text('Forgot password?'))),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(error!, key: const ValueKey('signin_error'), style: const TextStyle(color: Color(0xFFE5484D), fontSize: 13.5, fontWeight: FontWeight.w600)),
+          ),
+        const SizedBox(height: 4),
+        AppButton(busy ? 'Signing in…' : 'Sign in', onTap: busy ? null : _go),
+      ]);
 }
 
 class _ProviderButton extends StatelessWidget {

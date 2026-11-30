@@ -8,6 +8,7 @@ import 'media_explore.dart';
 import 'media_profile.dart';
 import '../motion.dart';
 import '../repo.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -65,7 +66,9 @@ class StoryRing extends StatefulWidget {
   final String name;
   final bool seen, mine;
   final VoidCallback onTap;
-  const StoryRing({super.key, required this.name, required this.seen, required this.mine, required this.onTap});
+  /// Press and hold: the story shows in a pop-up while the finger stays down.
+  final VoidCallback? onHoldStart, onHoldEnd;
+  const StoryRing({super.key, required this.name, required this.seen, required this.mine, required this.onTap, this.onHoldStart, this.onHoldEnd});
   @override
   State<StoryRing> createState() => _StoryRingState();
 }
@@ -81,7 +84,11 @@ class _StoryRingState extends State<StoryRing> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final animate = !widget.seen && !widget.mine && !reduceMotion(context);
-    return Pressable(
+    return GestureDetector(
+      onLongPressStart: widget.onHoldStart == null ? null : (_) => widget.onHoldStart!(),
+      onLongPressEnd: widget.onHoldEnd == null ? null : (_) => widget.onHoldEnd!(),
+      onLongPressCancel: widget.onHoldEnd,
+      child: Pressable(
       onTap: widget.onTap,
       scale: 0.94,
       child: SizedBox(
@@ -98,7 +105,7 @@ class _StoryRingState extends State<StoryRing> with SingleTickerProviderStateMix
                   painter: _RingPainter(rotation: animate ? _c.value * math.pi * 2 : 0.6, seen: widget.seen, mine: widget.mine),
                 ),
               ),
-              Avatar(widget.mine ? 'Hartley Roofing' : widget.name, size: 58),
+              Avatar(widget.mine ? myBusiness : widget.name, size: 58),
               if (widget.mine)
                 Positioned(
                   right: 2,
@@ -116,6 +123,7 @@ class _StoryRingState extends State<StoryRing> with SingleTickerProviderStateMix
           Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: widget.seen ? FontWeight.w500 : FontWeight.w700, color: widget.seen ? C.muted : C.text)),
         ]),
       ),
+    ),
     );
   }
 }

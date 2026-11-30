@@ -11,6 +11,7 @@ import 'media_create.dart';
 import 'media_profile.dart';
 import 'media_viewers.dart';
 import 'media_widgets.dart';
+import 'story_peek.dart';
 
 /// Media: stories of other businesses on top, then a feed of customer video testimonials (reels).
 class MediaScreen extends StatelessWidget {
@@ -73,7 +74,14 @@ class _StoriesRowState extends State<StoriesRow> {
           separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
             final g = widget.stories[i];
-            final ring = StoryRing(name: g.business, seen: g.seen, mine: g.mine, onTap: () => _openStory(g)).reveal(context, i, 0.1);
+            final ring = StoryRing(
+              name: g.business,
+              seen: g.seen,
+              mine: g.mine,
+              onTap: () => _openStory(g),
+              onHoldStart: g.items.isEmpty ? null : () => StoryPeek.show(context, g),
+              onHoldEnd: StoryPeek.hide,
+            ).reveal(context, i, 0.1);
             // A new story gives one small pulse so the eye finds it.
             if (g.seen || g.mine || reduceMotion(context)) return ring;
             return ring.animate(key: ValueKey('pulse-${g.id}'), delay: (700 + 140 * i).ms).scaleXY(begin: 1, end: 1.09, duration: 260.ms, curve: Curves.easeOut).then().scaleXY(begin: 1.09, end: 1, duration: 420.ms, curve: Curves.easeInOut);

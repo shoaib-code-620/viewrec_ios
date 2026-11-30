@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:viewrec/guide.dart';
 import 'package:viewrec/screens/sign_in.dart';
 import 'package:viewrec/shell.dart';
 import 'package:viewrec/theme.dart';
@@ -49,6 +50,44 @@ void main() {
     }
     expect(find.byType(Shell), findsOneWidget);
     for (var i = 0; i < 80; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
+
+  testWidgets('Email sign-in says what is wrong, and a good email and password go in', (t) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    C.dark = false;
+    C.special = false;
+    SharedPreferences.setMockInitialValues({});
+    GuideStore.resetForTest();
+    await t.pumpWidget(MaterialApp(theme: buildTheme(dark: false), home: const SignInScreen()));
+    for (var i = 0; i < 15; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.byKey(const ValueKey('signin_email')));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    // an empty password is refused with a plain message
+    await t.enterText(find.byType(TextField).at(1), '');
+    await t.tap(find.text('Sign in'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('signin_error')), findsOneWidget);
+    expect(find.text('Enter your email and password'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(1), 'secret');
+    await t.tap(find.text('Sign in'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Add your customers'), findsOneWidget, reason: 'signed in: the welcome tour opens');
+    await t.tap(find.byKey(const ValueKey('tour_skip')));
+    for (var i = 0; i < 120; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     await t.pumpWidget(const SizedBox.shrink());

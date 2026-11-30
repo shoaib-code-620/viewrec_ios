@@ -14,6 +14,63 @@ void _enter(BuildContext context) {
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Shell()), (r) => false);
 }
 
+/// The checklist on the welcome page: the three promises, and with "Read more" every step of how ViewRec works.
+class _WelcomeChecklist extends StatefulWidget {
+  final List<String> points;
+  const _WelcomeChecklist({required this.points});
+  @override
+  State<_WelcomeChecklist> createState() => _WelcomeChecklistState();
+}
+
+class _WelcomeChecklistState extends State<_WelcomeChecklist> {
+  bool open = false;
+
+  Widget _row(String text, {bool soft = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(color: (soft ? C.primary : C.green).withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(PIconsBold.check, size: 14, color: soft ? C.primary : C.green),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final p in widget.points) _row(p),
+        AnimatedSize(
+          duration: kMed,
+          curve: kCurve,
+          alignment: Alignment.topCenter,
+          child: !open
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SizedBox(height: 8),
+                  Text('WHAT YOU DO, STEP BY STEP', style: TextStyle(fontSize: 11.5, letterSpacing: 1.3, fontWeight: FontWeight.w800, color: C.muted)),
+                  const SizedBox(height: 12),
+                  for (final s in kWorkflowSteps) _row(s, soft: true),
+                ]),
+        ),
+        GestureDetector(
+          key: const ValueKey('welcome_more'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => open = !open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(open ? 'Read less' : 'Read more', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: C.primary)),
+              const SizedBox(width: 4),
+              AnimatedRotation(turns: open ? 0.5 : 0, duration: kFast, child: Icon(Icons.keyboard_arrow_down_rounded, color: C.primary)),
+            ]),
+          ),
+        ),
+      ]);
+}
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -72,20 +129,7 @@ class WelcomeScreen extends StatelessWidget {
             const SizedBox(height: 28),
             const _PhoneMock().reveal(context, 10, 0.12),
             const SizedBox(height: 28),
-            for (var i = 0; i < points.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(color: C.green.withValues(alpha: 0.16), shape: BoxShape.circle),
-                    child: Icon(PIconsBold.check, size: 14, color: C.green),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(points[i], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-                ]).reveal(context, 11 + i, 0.15),
-              ),
+            const _WelcomeChecklist(points: points).reveal(context, 11, 0.15),
             const SizedBox(height: 18),
             AppButton('Get started for \$1', icon: PIconsBold.arrowRight, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StartTrialScreen()))).reveal(context, 14),
             const SizedBox(height: 12),

@@ -16,6 +16,8 @@ import '../guide.dart';
 import '../media_data.dart';
 import 'home_hero.dart';
 import 'insights.dart';
+import 'settings_extra.dart';
+import 'invitations.dart';
 import 'media.dart' show StoriesRow;
 import 'invite_composer.dart';
 import 'record.dart';
@@ -60,7 +62,7 @@ class OverviewScreen extends StatelessWidget {
       Padding(padding: const EdgeInsets.only(left: 4, bottom: 12), child: Text(_message(s), style: TextStyle(fontSize: 15, height: 1.4, color: C.muted, fontWeight: FontWeight.w600))),
       HomeHero(shell: shell, analytics: _hero(context, s, insights)).reveal(context, n++),
       const SizedBox(height: 18),
-      _quickActions(context).reveal(context, n++),
+      _quickActions(context, s.videoLink).reveal(context, n++),
       const SizedBox(height: 18),
       AppButton('Send custom invitation', icon: PIconsBold.paperPlaneTilt, onTap: () => shell.push(const InviteComposerScreen())).reveal(context, n++),
       if (videos.isNotEmpty) ...[
@@ -81,7 +83,7 @@ class OverviewScreen extends StatelessWidget {
       Row(children: [
         Expanded(child: _metric(context, PIconsFill.clock, 'Waiting', s.waiting.toDouble(), C.amber, () => shell.goTo(1))),
         const SizedBox(width: 10),
-        Expanded(child: _metric(context, PIconsFill.paperPlaneTilt, 'Invites sent', s.invitesSent.toDouble(), C.blue, () => shell.goTo(4))),
+        Expanded(child: _metric(context, PIconsFill.paperPlaneTilt, 'Invites sent', s.invitesSent.toDouble(), C.blue, () => shell.push(const SubPageShell(title: 'Invitations sent', child: InvitationsScreen())))),
         const SizedBox(width: 10),
         Expanded(child: _metric(context, PIconsFill.users, 'To ask', s.customers.toDouble(), C.green, () => shell.goTo(3))),
       ]).reveal(context, n++),
@@ -253,11 +255,11 @@ class OverviewScreen extends StatelessWidget {
   }
 
   // ---------- quick actions ----------
-  Widget _quickActions(BuildContext context) {
+  Widget _quickActions(BuildContext context, String link) {
     final items = <(IconData, String, Color, VoidCallback)>[
-      (PIconsFill.chatText, 'SMS', const Color(0xFF3E94F5), () => showVideoLinkSheet(context)),
-      (PIconsFill.envelopeSimple, 'Email', const Color(0xFFFFC21A), () => showVideoLinkSheet(context)),
-      (PIconsFill.whatsappLogo, 'WhatsApp', const Color(0xFF1FC9A4), () => showVideoLinkSheet(context)),
+      (PIconsFill.chatText, 'SMS', const Color(0xFF3E94F5), () => shareVideoLink(context, 'sms', link: link)),
+      (PIconsFill.envelopeSimple, 'Email', const Color(0xFFFFC21A), () => shareVideoLink(context, 'email', link: link)),
+      (PIconsFill.whatsappLogo, 'WhatsApp', const Color(0xFF1FC9A4), () => shareVideoLink(context, 'whatsapp', link: link)),
       (PIconsFill.qrCode, 'QR', const Color(0xFF1FC9A4), () => shell.goTo(6)),
       (PIconsFill.playCircle, 'Preview', C.rec, () => shell.push(const RecordScreen())),
     ];

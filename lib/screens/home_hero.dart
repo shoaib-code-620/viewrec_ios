@@ -38,8 +38,8 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
 
   // the welcome that types itself
   late final AnimationController typing = AnimationController(vsync: this);
-  // which reel is on show, and when to move to the next
-  late final AnimationController reelClock = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  // the reels card scrolls up and down, like reels do
+  final reelPager = PageController();
   int reelIndex = 0;
 
   @override
@@ -58,12 +58,6 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
       }
     }).catchError((_) {
       if (mounted) setState(() => reelsLoaded = true);
-    });
-    reelClock.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted && reels.length > 1) {
-        setState(() => reelIndex = (reelIndex + 1) % reels.length);
-        reelClock.forward(from: 0);
-      }
     });
     // Starts the typing once the first frame is on screen, when the text settings can be read.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -108,7 +102,7 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
     }
     cam?.dispose();
     typing.dispose();
-    reelClock.dispose();
+    reelPager.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -119,11 +113,6 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
       _startTyping();
     } else {
       typing.stop();
-    }
-    if (page == 1 && reels.length > 1) {
-      if (!reelClock.isAnimating) reelClock.forward(from: 0);
-    } else {
-      reelClock.stop();
     }
     _syncCamera();
   }
@@ -245,7 +234,7 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
           if (typingNow || (typing.lastElapsedDuration ?? Duration.zero).inMilliseconds % 1000 < 600) {
             spans.add(TextSpan(text: typingNow ? '▍' : '', style: const TextStyle(fontSize: 22, color: Color(0xFFFFC21A))));
           }
-          return Text.rich(TextSpan(children: spans), key: const ValueKey('hero_typed'));
+          return Text.rich(TextSpan(children: spans), textAlign: TextAlign.center, key: const ValueKey('hero_typed'));
         },
       );
 
@@ -347,7 +336,7 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
                 ),
             ]),
             const SizedBox(height: 14),
-            Expanded(child: Align(alignment: Alignment.centerLeft, child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _typed()))),
+            Expanded(child: Center(child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: SizedBox(width: double.infinity, child: _typed())))),
             Row(children: [
               Expanded(
                 child: GestureDetector(
@@ -374,93 +363,117 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
 
   Widget _reelsCard() {
     final has = reels.isNotEmpty;
-    final r = has ? reels[reelIndex % reels.length] : null;
+    void open(int i) => Navigator.of(context).push(PageRouteBuilder(opaque: false, pageBuilder: (_, __, ___) => ReelsViewer(reels: reels, startIndex: i, onChanged: () {})));
     return ClipRRect(
       borderRadius: BorderRadius.circular(36),
-      child: GestureDetector(
-        key: const ValueKey('hero_reels'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (!has) {
-            widget.shell.goTo(kMediaIndex);
-            return;
-          }
-          Navigator.of(context).push(PageRouteBuilder(opaque: false, pageBuilder: (_, __, ___) => ReelsViewer(reels: reels, startIndex: reelIndex % reels.length, onChanged: () {})));
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 600),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [r?.hue ?? const Color(0xFF0B5FC4), Color.lerp(r?.hue ?? const Color(0xFF0847A0), Colors.black, 0.6)!]),
+      child: Stack(fit: StackFit.expand, children: [
+        if (!has)
+          GestureDetector(
+            key: const ValueKey('hero_reels'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.shell.goTo(kMediaIndex),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B5FC4), Color(0xFF0847A0)])),
+              child: SizedBox.expand(),
+            ),
+          )
+        else
+          // Swipe up and down inside the card to move through your reels. Left and right still moves between the three cards.
+          PageView.builder(
+            key: const ValueKey('hero_reels'),
+            controller: reelPager,
+            scrollDirection: Axis.vertical,
+            onPageChanged: (i) => setState(() => reelIndex = i),
+            itemCount: reels.length,
+            itemBuilder: (context, i) => _reelPage(reels[i], () => open(i)),
           ),
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+        Positioned(
+          left: 22,
+          right: 22,
+          top: 22,
+          child: IgnorePointer(
+            child: Row(children: [
               const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 20),
               const SizedBox(width: 8),
               const Text('Your reels', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
               const Spacer(),
-              if (has) Text('${reels.length} ${reels.length == 1 ? 'post' : 'posts'}', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 12.5)),
+              if (has) Text('${reelIndex + 1} of ${reels.length}', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 12.5)),
             ]),
-            const SizedBox(height: 14),
-            Expanded(
-              child: !has
-                  ? Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(reelsLoaded ? Icons.movie_creation_outlined : Icons.hourglass_empty_rounded, size: 40, color: Colors.white70),
-                        const SizedBox(height: 10),
-                        Text(reelsLoaded ? 'Your reels show here' : 'Loading your reels…', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                        const SizedBox(height: 4),
-                        const Text('Post a reel from Media and it plays here.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13)),
-                      ]),
-                    )
-                  : AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 500),
-                      child: Column(
-                        key: ValueKey(r!.id),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Spacer(),
-                          if (r.duration.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(8)),
-                              child: Text(r.duration, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
-                            ),
-                          const SizedBox(height: 10),
-                          Text(r.caption.split('#').first.trim(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, height: 1.3)),
-                          const SizedBox(height: 12),
-                          Row(children: [
-                            const Icon(Icons.favorite_rounded, size: 15, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Text('${r.likes}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                            const SizedBox(width: 14),
-                            const Icon(Icons.chat_bubble_rounded, size: 14, color: Colors.white70),
-                            const SizedBox(width: 5),
-                            Text('${r.comments}', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 13)),
-                            const Spacer(),
-                            const Text('Tap to watch', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 12)),
-                            const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 18),
-                          ]),
-                        ],
-                      ),
-                    ),
+          ),
+        ),
+        if (!has)
+          IgnorePointer(
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(reelsLoaded ? Icons.movie_creation_outlined : Icons.hourglass_empty_rounded, size: 40, color: Colors.white70),
+                const SizedBox(height: 10),
+                Text(reelsLoaded ? 'Your reels show here' : 'Loading your reels…', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 4),
+                const Text('Post a reel from Media and it plays here.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13)),
+              ]),
             ),
-            if (reels.length > 1) ...[
-              const SizedBox(height: 12),
-              Row(children: [
+          ),
+        // Which reel you are on, down the right edge.
+        if (reels.length > 1)
+          Positioned(
+            right: 8,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 for (var i = 0; i < reels.length && i < 8; i++)
-                  Expanded(
-                    child: Container(
-                      height: 3,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(color: i == reelIndex % reels.length ? Colors.white : Colors.white24, borderRadius: BorderRadius.circular(2)),
-                    ),
+                  AnimatedContainer(
+                    duration: kFast,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    width: 4,
+                    height: i == reelIndex ? 18 : 6,
+                    decoration: BoxDecoration(color: i == reelIndex ? Colors.white : Colors.white38, borderRadius: BorderRadius.circular(2)),
                   ),
               ]),
-            ],
-          ]),
-        ),
-      ),
+            ),
+          ),
+        if (reels.length > 1 && reelIndex == 0)
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 8,
+            child: IgnorePointer(child: Center(child: Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white54, size: 22))),
+          ),
+      ]),
     );
   }
+
+  Widget _reelPage(Reel r, VoidCallback onTap) => GestureDetector(
+        key: ValueKey('hero_reel_${r.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [r.hue, Color.lerp(r.hue, Colors.black, 0.6)!])),
+          padding: const EdgeInsets.fromLTRB(22, 58, 36, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Spacer(),
+            if (r.duration.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(8)),
+                child: Text(r.duration, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            const SizedBox(height: 10),
+            Text(r.caption.split('#').first.trim(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, height: 1.3)),
+            const SizedBox(height: 12),
+            Row(children: [
+              const Icon(Icons.favorite_rounded, size: 15, color: Colors.white),
+              const SizedBox(width: 5),
+              Text('${r.likes}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+              const SizedBox(width: 14),
+              const Icon(Icons.chat_bubble_rounded, size: 14, color: Colors.white70),
+              const SizedBox(width: 5),
+              Text('${r.comments}', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 13)),
+              const Spacer(),
+              const Text('Tap to watch', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 12)),
+              const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 18),
+            ]),
+          ]),
+        ),
+      );
 }

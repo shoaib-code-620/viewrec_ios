@@ -8,12 +8,17 @@ import 'data.dart';
 import 'media_data.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'models.dart';
+import 'website_api.dart';
 
 /// Everything the UI needs from a server. Screens only ever talk to [repo].
 /// - No API_URL given  -> [MockRepo]: in-memory demo data, works offline.
 /// - `--dart-define=API_URL=https://...` -> [ApiRepo]: the real backend.
 abstract class Repo {
   Future<OverviewStats> overview();
+
+  /// Signs in with email and password. Throws with a message the person can read (for example "Email or password is not right").
+  Future<void> signIn(String email, String password);
+  Future<void> signOut();
 
   Future<List<Customer>> customers();
   Future<Customer> addCustomer({required String name, required String job, String? contact});
@@ -96,21 +101,40 @@ abstract class Repo {
   Future<void> saveProfile(BusinessProfile p);
 
   /// Customer side: upload a recorded testimonial. [onProgress] gets 0..1.
-  Future<void> uploadVideo(XFile file, {required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress});
+  Future<void> uploadVideo(XFile file, {String clientName = '', Set<String> uses = const {}, required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress});
 
   /// Customer side: submit a written testimonial instead of a video.
-  Future<void> submitWrittenTestimonial({required String inviteToken, required int rating, required String text, required String agreedAt});
+  Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt});
 }
 
 /// Demo invite token used until deep links carry the real one.
-const demoInviteToken = 'tok_sarah';
+const demoInviteToken = String.fromEnvironment('INVITE_TOKEN', defaultValue: 'tok_sarah');
 
 const _apiUrl = String.fromEnvironment('API_URL');
 bool get usingMock => _apiUrl.isEmpty;
 /// The address of the real API, or empty when the app runs on sample data.
 String get apiBaseUrl => _apiUrl;
 
-final Repo repo = usingMock ? MockRepo() : ApiRepo(_apiUrl);
+const _mobileApiUrl = String.fromEnvironment('MOBILE_API_URL');
+
+/// API_URL: everything comes from the real backend.
+/// MOBILE_API_URL only: the mobile-only parts (sign-in, Media, Media insights) come from the mobile API and the rest stays sample data
+/// until the website backend is connected.
+/// Neither: everything is sample data and works offline.
+/// WEBSITE_URL: the website's own customer endpoints (the recording and the written review), used exactly as they are today.
+const _websiteUrl = String.fromEnvironment('WEBSITE_URL');
+
+final Repo repo = !usingMock
+    ? ApiRepo(_apiUrl)
+    : (_mobileApiUrl.isEmpty && _websiteUrl.isEmpty
+        ? MockRepo()
+        : HybridRepo(_mobileApiUrl.isEmpty ? MockRepo() : ApiRepo(_mobileApiUrl), website: _websiteUrl.isEmpty ? null : WebsiteApi(_websiteUrl)));
+
+/// True when customer recordings go to the website's own endpoints.
+bool get usingWebsite => _websiteUrl.isNotEmpty;
+
+/// True when the app talks to a server for at least the mobile-only parts.
+bool get usingServer => !usingMock || _mobileApiUrl.isNotEmpty;
 
 // ===========================================================================
 // Mock
@@ -119,6 +143,15 @@ final Repo repo = usingMock ? MockRepo() : ApiRepo(_apiUrl);
 class MockRepo implements Repo {
   /// Simulated network delay, so loading states are visible and testable.
   static const _lag = Duration(milliseconds: 650);
+  @override
+  Future<void> signIn(String email, String password) async {
+    await _wait(null);
+    if (!email.contains('@') || password.isEmpty) throw Exception('Enter your email and password');
+  }
+
+  @override
+  Future<void> signOut() => _wait(null);
+
   Future<T> _wait<T>(T v) async {
     await Future.delayed(_lag);
     return v;
@@ -684,7 +717,7 @@ class MockRepo implements Repo {
   }
 
   @override
-  Future<void> uploadVideo(XFile file, {required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) async {
+  Future<void> uploadVideo(XFile file, {String clientName = '', Set<String> uses = const {}, required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) async {
     for (var i = 1; i <= 10; i++) {
       await Future.delayed(const Duration(milliseconds: 180));
       onProgress?.call(i / 10);
@@ -692,7 +725,7 @@ class MockRepo implements Repo {
   }
 
   @override
-  Future<void> submitWrittenTestimonial({required String inviteToken, required int rating, required String text, required String agreedAt}) async {
+  Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) async {
     await _wait(null);
   }
 }
@@ -714,6 +747,7 @@ String _videoSubtype(XFile f) => switch (_videoExt(f)) { 'mov' => 'quicktime', '
 /// Who is signed in, for every request to the real API. The sign-in screen will set [token]; until then requests go without one.
 class ApiAuth {
   static String? token;
+  static String? refreshToken;
   static const appVersion = '1.0.0';
   static Map<String, String> headers({bool json = false}) => {
         if (json) 'Content-Type': 'application/json',
@@ -739,16 +773,72 @@ class ApiRepo implements Repo {
     }
   }
 
+  /// The access token only lives 15 minutes. When a call is refused as signed out, the refresh token gets a new one and the call is tried once more.
+  Future<http.Response> _retrying(Future<http.Response> Function() call) async {
+    final r = await call();
+    if (r.statusCode == 401 && ApiAuth.refreshToken != null && await _refresh()) return call();
+    return r;
+  }
+
+  Future<bool> _refresh() async {
+    try {
+      final r = await http
+          .post(_u('/api/v1/auth/refresh'), headers: ApiAuth.headers(json: true), body: jsonEncode({'refreshToken': ApiAuth.refreshToken}))
+          .timeout(_timeout);
+      if (r.statusCode != 200) {
+        ApiAuth.token = null;
+        ApiAuth.refreshToken = null;
+        return false;
+      }
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      ApiAuth.token = j['accessToken'] as String?;
+      ApiAuth.refreshToken = j['refreshToken'] as String?;
+      return ApiAuth.token != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> signIn(String email, String password) async {
+    final http.Response r;
+    try {
+      r = await http
+          .post(_u('/api/v1/auth/login'), headers: ApiAuth.headers(json: true), body: jsonEncode({'email': email.trim(), 'password': password}))
+          .timeout(_timeout);
+    } catch (_) {
+      throw Exception('Could not reach the server. Check your connection and try again.');
+    }
+    if (r.statusCode >= 400) throw Exception(_err(r));
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    if (j['twoFactorRequired'] == true) throw Exception('Two-step sign-in is not in the app yet. Turn it off on the website for now.');
+    ApiAuth.token = j['accessToken'] as String?;
+    ApiAuth.refreshToken = j['refreshToken'] as String?;
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      await http.post(_u('/api/v1/auth/logout'), headers: ApiAuth.headers(json: true)).timeout(_timeout);
+    } catch (_) {
+      // Signing out on the phone works even when the server cannot be reached.
+    }
+    ApiAuth.token = null;
+    ApiAuth.refreshToken = null;
+  }
+
   Future<dynamic> _get(String p) async {
-    final r = await http.get(_u(p), headers: ApiAuth.headers()).timeout(_timeout);
+    final r = await _retrying(() => http.get(_u(p), headers: ApiAuth.headers()).timeout(_timeout));
     if (r.statusCode >= 400) throw Exception(_err(r));
     return jsonDecode(r.body);
   }
 
   Future<dynamic> _send(String method, String p, [Map<String, dynamic>? body]) async {
-    final req = http.Request(method, _u(p))..headers.addAll(ApiAuth.headers(json: true));
-    if (body != null) req.body = jsonEncode(body);
-    final r = await http.Response.fromStream(await req.send().timeout(_timeout));
+    final r = await _retrying(() async {
+      final req = http.Request(method, _u(p))..headers.addAll(ApiAuth.headers(json: true));
+      if (body != null) req.body = jsonEncode(body);
+      return http.Response.fromStream(await req.send().timeout(_timeout));
+    });
     if (r.statusCode >= 400) throw Exception(_err(r));
     return r.body.isEmpty ? null : jsonDecode(r.body);
   }
@@ -991,7 +1081,7 @@ class ApiRepo implements Repo {
   Future<void> saveProfile(BusinessProfile p) => _send('PUT', '/api/v1/profile', p.toJson());
 
   @override
-  Future<void> submitWrittenTestimonial({required String inviteToken, required int rating, required String text, required String agreedAt}) =>
+  Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) =>
       _send('POST', '/api/v1/public/invites/$inviteToken/written', {
         'rating': rating,
         'text': text,
@@ -999,7 +1089,7 @@ class ApiRepo implements Repo {
       });
 
   @override
-  Future<void> uploadVideo(XFile file, {required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) async {
+  Future<void> uploadVideo(XFile file, {String clientName = '', Set<String> uses = const {}, required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) async {
     final total = await file.length();
     var sent = 0;
     final stream = file.openRead().map((chunk) {
@@ -1037,4 +1127,78 @@ class ApiRepo implements Repo {
       throw Exception(msg);
     }
   }
+}
+
+
+// ===========================================================================
+// Hybrid: the mobile API for the mobile-only parts, sample data for the rest
+// ===========================================================================
+
+/// Used while the website backend is not connected yet. Sign-in, the Media tab and Media insights come from the mobile API;
+/// customers, testimonials, leads, billing and the rest stay sample data.
+class HybridRepo extends MockRepo {
+  final Repo api;
+  /// When set, a customer's recording or written review goes to the website's own endpoints instead of the mobile API.
+  final WebsiteApi? website;
+  HybridRepo(this.api, {this.website});
+
+  @override
+  Future<void> uploadVideo(XFile file,
+      {String clientName = '', Set<String> uses = const {}, required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) {
+    final site = website;
+    if (site == null) {
+      return api.uploadVideo(file, clientName: clientName, uses: uses, inviteToken: inviteToken, duration: duration, agreedAt: agreedAt, rating: rating, avatar: avatar, onProgress: onProgress);
+    }
+    // The website takes an avatar only with a voice-only recording and one of its own pictures, which the app does not make yet.
+    if (avatar != null && avatar.isNotEmpty) {
+      throw Exception('Avatar recordings are not connected to the website yet. Please record with your face.');
+    }
+    return site.submitVideo(file, token: inviteToken, clientName: clientName, duration: duration, rating: rating, uses: uses, onProgress: onProgress);
+  }
+
+  @override
+  Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) {
+    final site = website;
+    if (site == null) return api.submitWrittenTestimonial(clientName: clientName, uses: uses, inviteToken: inviteToken, rating: rating, text: text, agreedAt: agreedAt);
+    return site.submitWritten(token: inviteToken, clientName: clientName, rating: rating, text: text, uses: uses);
+  }
+
+  @override
+  Future<void> signIn(String email, String password) => api.signIn(email, password);
+  @override
+  Future<void> signOut() => api.signOut();
+  @override
+  Future<MediaInsights> mediaInsights(int days) => api.mediaInsights(days);
+  @override
+  Future<List<StoryGroup>> stories() => api.stories();
+  @override
+  Future<void> markStorySeen(String groupId) => api.markStorySeen(groupId);
+  @override
+  Future<List<Reel>> reels() => api.reels();
+  @override
+  Future<void> setFollow(String businessId, bool follow) => api.setFollow(businessId, follow);
+  @override
+  Future<PublicProfile> publicProfile(String businessId) => api.publicProfile(businessId);
+  @override
+  Future<List<BusinessRef>> followersOf(String businessId) => api.followersOf(businessId);
+  @override
+  Future<List<BusinessRef>> followingOf(String businessId) => api.followingOf(businessId);
+  @override
+  Future<void> report({required String targetType, required String targetId, required String reason, String note = ''}) =>
+      api.report(targetType: targetType, targetId: targetId, reason: reason, note: note);
+  @override
+  Future<void> setBlock(String businessId, bool block) => api.setBlock(businessId, block);
+  @override
+  Future<List<BusinessRef>> blockedAccounts() => api.blockedAccounts();
+  @override
+  Future<void> setLike(String reelId, bool like) => api.setLike(reelId, like);
+  @override
+  Future<void> setSave(String reelId, bool save) => api.setSave(reelId, save);
+  @override
+  Future<List<Comment>> comments(String reelId) => api.comments(reelId);
+  @override
+  Future<Comment> addComment(String reelId, String text) => api.addComment(reelId, text);
+  @override
+  Future<void> createContent({required String kind, required XFile file, required bool isVideo, String caption = '', String duration = '0:00', EditSpec? edits, void Function(double)? onProgress}) =>
+      api.createContent(kind: kind, file: file, isVideo: isVideo, caption: caption, duration: duration, edits: edits, onProgress: onProgress);
 }
