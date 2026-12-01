@@ -87,6 +87,19 @@ class _WaterEffectState extends State<WaterEffect> with SingleTickerProviderStat
   double get angle => _angle;
   double get time => _t;
 
+  /// The rolling wave: a big crest that runs along the bar to a wall, climbs up the rounded end, turns over and rolls back, a little smaller each time.
+  double rollX = 0.5; // where the crest is, 0 at the left wall and 1 at the right
+  double rollV = 0; // fraction of the bar per second; the sign is the way it is running
+  double rollA = 0; // how tall it is, in px
+  double get rollDir => rollV >= 0 ? 1 : -1;
+
+  void _startRoll(double dir, double height, double from) {
+    if (rollA > height * 0.6) return; // one is already running
+    rollX = from;
+    rollV = dir * 0.5;
+    rollA = height.clamp(6.0, 22.0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +119,7 @@ class _WaterEffectState extends State<WaterEffect> with SingleTickerProviderStat
     }
     // Dragging sideways shoves the whole body of water that way, so it runs to the far wall and slops back.
     _angleV += (-dx * 0.012).clamp(-1.2, 1.2);
+    if (dx.abs() > 4) _startRoll(dx > 0 ? 1 : -1, 6 + dx.abs() * 0.5, x.clamp(0.1, 0.9));
   }
 
   @override
@@ -149,13 +163,29 @@ class _WaterEffectState extends State<WaterEffect> with SingleTickerProviderStat
     final accel = omega * omega * (target - _angle) - 1.5 * _angleV;
     _angleV += accel * dt;
     _angle += _angleV * dt;
+    // Tipping the phone sends a crest running to the low end.
+    if (_angleV.abs() > 1.0) _startRoll(_angleV > 0 ? 1 : -1, 9 + _angleV.abs() * 4.0, _angleV > 0 ? 0.3 : 0.7);
+    // The rolling wave: it runs to a wall, climbs it, turns round and comes back, losing a little height each time.
+    if (rollA > 0.35) {
+      rollX += rollV * dt;
+      if (rollX > 0.96 || rollX < 0.04) {
+        rollX = rollX.clamp(0.04, 0.96);
+        rollV = -rollV * 0.92;
+        rollA *= 0.8;
+        _splash(rollX > 0.5, rollA * 5);
+      }
+      rollA *= math.exp(-0.28 * dt);
+    } else {
+      rollA = 0;
+      rollV = 0;
+    }
     // The walls: the water cannot climb past them. It loses a good part of its speed, throws a splash and rolls back.
     if (_angle > _maxTilt || _angle < -_maxTilt) {
       final right = _angle > 0;
       final hit = _angleV.abs();
       _angle = _maxTilt * (right ? 1 : -1);
       _angleV = -_angleV * 0.42;
-      _splash(right, hit * 12);
+      _splash(right, hit * 20);
     }
 
     // A soft drop now and then, so ripples are always travelling somewhere.
@@ -177,11 +207,11 @@ class _WaterEffectState extends State<WaterEffect> with SingleTickerProviderStat
       final r = height[i == last ? last : i + 1];
       final u = i / last - 0.5;
       // The body of water being shoved sideways pushes the surface up at one end and down at the other.
-      final push = -accel * u * 5.0;
+      final push = -accel * u * 9.0;
       _vel[i] += (stiff * (l + r - 2 * height[i]) - damp * _vel[i] + push) * dt;
     }
     for (var i = 0; i < n; i++) {
-      height[i] = (height[i] + _vel[i] * dt).clamp(-6.0, 6.0);
+      height[i] = (height[i] + _vel[i] * dt).clamp(-9.0, 9.0);
     }
   }
 
@@ -214,24 +244,6 @@ class _WaterPainter extends CustomPainter {
     return p;
   }
 
-  /// The surface height at [x], read off the points.
-  static double _yAt(List<Offset> pts, double x) {
-    if (x <= pts.first.dx) return pts.first.dy;
-    for (var i = 1; i < pts.length; i++) {
-      if (x <= pts[i].dx) {
-        final a = pts[i - 1], b = pts[i];
-        final f = b.dx == a.dx ? 0.0 : (x - a.dx) / (b.dx - a.dx);
-        return a.dy + (b.dy - a.dy) * f;
-      }
-    }
-    return pts.last.dy;
-  }
-
-  static double _hash(int n) {
-    final v = math.sin(n * 12.9898 + 78.233) * 43758.5453;
-    return v - v.floorToDouble();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
@@ -239,151 +251,79 @@ class _WaterPainter extends CustomPainter {
     const n = _WaterEffectState.n;
     final t = s.time;
     // About 40% of the bar is water. Like water in a cylinder, the amount stays the same: tipping raises one end and lowers the other around the middle.
-    final base = h * 0.56;
-    final tiltPx = s.angle * h * 0.26;
-    final climb = s.angle.abs().clamp(0.0, 1.0);
+    final base = h * 0.58;
+    final tiltPx = s.angle * h * 0.5;
+    final tilt = s.angle.abs().clamp(0.0, 1.0);
     final upSide = s.angle >= 0 ? 1.0 : -1.0;
+    // How far a wave arriving at each wall rides up it. The bar's ends are half circles, so the water follows the curve up and around the corner,
+    // hangs there for a moment at the top, then falls back as the wave leaves.
+    final surgeLeft = math.max(0.0, -s.height[0]) * 2.1;
+    final surgeRight = math.max(0.0, -s.height[n - 1]) * 2.1;
+    final rollPx = s.rollX * w, rollA = s.rollA, rollDir = s.rollDir;
+    final rollSigma = 18 + rollA * 0.9;
 
-    // Ocean swell: two long waves running in opposite directions, built the way real water moves (each point travels in a small circle),
-    // which gives rounded troughs and sharper crests instead of a plain sine.
-    List<Offset> line(double lift, double ampScale, bool flip, double phase) {
+    List<Offset> line(double lift, double ampScale, bool flip, double phase, double wallScale, double rollScale, double rollBehind) {
       final out = <Offset>[];
-      var lastX = -1.0;
       for (var i = 0; i < n; i++) {
         final x0 = w * i / (n - 1);
         final u = i / (n - 1) - 0.5;
         final sim = s.height[flip ? n - 1 - i : i];
+        // Ocean swell: two long waves running in opposite directions. Each point travels in a small circle, so troughs are rounded and crests sharper than a plain sine.
         final th1 = x0 / 150 * math.pi * 2 - t * 1.05 + phase;
         final th2 = x0 / 64 * math.pi * 2 + t * 1.6 + phase * 1.7;
-        final th3 = x0 / 31 * math.pi * 2 - t * 2.3 + phase * 2.3;
-        final a1 = 3.4 * ampScale, a2 = 1.5 * ampScale, a3 = 0.55 * ampScale;
-        final swell = a1 * math.sin(th1) + a2 * math.sin(th2) + a3 * math.sin(th3);
-        final shift = 0.75 * (a1 * math.cos(th1) + a2 * math.cos(th2) + a3 * math.cos(th3)); // pulls the points toward the crests
-        final dWall = ((upSide > 0 ? 0.5 - u : u + 0.5) * w);
-        final dFar = ((upSide > 0 ? u + 0.5 : 0.5 - u) * w);
-        // The water climbs the wall on the side the phone tips toward, and dips away from the other wall.
-        final wall = -climb * 7.0 * math.exp(-dWall / 22) + climb * 3.5 * math.exp(-dFar / 22);
-        final y = base + lift - tiltPx * u + wall + sim * (flip ? 0.7 : 1.0) - swell;
-        var x = (x0 + shift).clamp(0.0, w);
-        if (x <= lastX) x = lastX + 0.01;
-        lastX = x;
-        out.add(Offset(x, y.clamp(h * 0.14, h - 1.5)));
+        final a1 = 3.4 * ampScale, a2 = 1.5 * ampScale;
+        final swell = a1 * math.sin(th1) + a2 * math.sin(th2);
+        final shift = 0.75 * (a1 * math.cos(th1) + a2 * math.cos(th2));
+        final dLeft = x0, dRight = w - x0;
+        // The rolling crest: a bump that leans the way it is running, so its front curls over like a wave in a cylinder.
+        final gx = (x0 - (rollPx - rollDir * rollBehind)) / rollSigma;
+        final g = rollA > 0 ? math.exp(-gx * gx) : 0.0;
+        final crest = rollA * rollScale * g;
+        // The ride up each wall: from the tilt on the low side, and from any wave that has reached it.
+        // When the rolling crest reaches a wall it rides right up the rounded end.
+        final climbLeft = (upSide < 0 ? tilt * 20 : 0) + surgeLeft + rollA * rollScale * 1.7 * math.max(0.0, 1 - rollPx / 90);
+        final climbRight = (upSide > 0 ? tilt * 20 : 0) + surgeRight + rollA * rollScale * 1.7 * math.max(0.0, 1 - (w - rollPx) / 90);
+        final wall = -wallScale * (climbLeft * math.exp(-dLeft / 17) + climbRight * math.exp(-dRight / 17));
+        // The far end dips a little as the water leaves it.
+        final dip = tilt * 4.5 * math.exp(-(upSide > 0 ? dLeft : dRight) / 24);
+        final y = base + lift - tiltPx * u + wall + dip + sim * (flip ? 0.7 : 1.0) - swell - crest;
+        // The points near the crest are pushed forward, which is what makes the crest hang over and curl.
+        final x = (x0 + shift + rollDir * 3.1 * crest).clamp(0.0, w);
+        out.add(Offset(x, y.clamp(h * 0.08, h - 1.5)));
       }
       out.first = Offset(0, out.first.dy);
       out.last = Offset(w, out.last.dy);
       return out;
     }
 
-    final front = line(0, 1.0, false, 0);
-    final back = line(-3.4, 0.85, true, 2.1);
+    final front = line(0, 1.0, false, 0, 1.0, 1.0, 0);
+    final back = line(-3.4, 0.85, true, 2.1, 0.8, 0.7, 14);
 
-    final top = dark ? const Color(0xFF58C4EE) : const Color(0xFF8EE0FF);
-    final mid = dark ? const Color(0xFF2A8FD0) : const Color(0xFF38AFE6);
-    final deep = dark ? const Color(0xFF0F4F8A) : const Color(0xFF1272B8);
-    final rect = Rect.fromLTWH(0, h * 0.14, w, h * 0.86);
+    // A clean, calm palette: a pale far wave behind a stronger near one.
+    final far = dark ? const Color(0xFF2B9AD8) : const Color(0xFF7CCBF2);
+    final near = dark ? const Color(0xFF1F7FC4) : const Color(0xFF2E9FE0);
+    final deep = dark ? const Color(0xFF0F5A9C) : const Color(0xFF1B7FC8);
+    final rect = Rect.fromLTWH(0, h * 0.08, w, h * 0.92);
 
-    // The far body of water: paler and see-through, so there is depth.
     canvas.drawPath(
       _curve(back, w, h),
-      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top.withValues(alpha: dark ? 0.34 : 0.46), mid.withValues(alpha: dark ? 0.26 : 0.34)]).createShader(rect),
+      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [far.withValues(alpha: dark ? 0.5 : 0.62), far.withValues(alpha: dark ? 0.36 : 0.44)]).createShader(rect),
     );
-    // The near water: bright and clear at the top, deeper and darker toward the bottom.
     final body = _curve(front, w, h);
     canvas.drawPath(
       body,
-      Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.28, 0.7, 1], colors: [
-          top.withValues(alpha: dark ? 0.7 : 0.82),
-          mid.withValues(alpha: dark ? 0.72 : 0.8),
-          deep.withValues(alpha: dark ? 0.8 : 0.84),
-          deep.withValues(alpha: dark ? 0.92 : 0.94),
-        ]).createShader(rect),
+      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [near.withValues(alpha: dark ? 0.9 : 0.92), deep.withValues(alpha: dark ? 0.96 : 0.96)]).createShader(rect),
     );
 
-    canvas.save();
-    canvas.clipPath(body);
-
-    // Shafts of light slanting down through the water, drifting slowly.
-    for (var k = 0; k < 4; k++) {
-      final cx = w * (0.12 + 0.76 * ((k * 0.27 + t * 0.012) % 1.0));
-      final wd = 20.0 + 14 * math.sin(t * 0.3 + k * 1.7);
-      final shaft = Path()
-        ..moveTo(cx - wd / 2, base - 6)
-        ..lineTo(cx + wd / 2, base - 6)
-        ..lineTo(cx + wd / 2 - 26, h)
-        ..lineTo(cx - wd / 2 - 26, h)
-        ..close();
-      canvas.drawPath(
-        shaft,
-        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: dark ? 0.12 : 0.22), Colors.white.withValues(alpha: 0)]).createShader(Rect.fromLTWH(cx - 40, base - 6, 80, h - base + 6)),
-      );
-    }
-
-    // Light bending on the shallow floor: soft bright patches that wobble.
-    final glow = Paint()
-      ..color = Colors.white.withValues(alpha: dark ? 0.08 : 0.18)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    for (var k = 0; k < 5; k++) {
-      final cx = w * (0.5 + 0.44 * math.sin(t * 0.21 + k * 1.9));
-      final cy = h - 9 + 3 * math.sin(t * 0.5 + k * 2.3);
-      canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 34 + 12 * math.sin(t * 0.4 + k), height: 6), glow);
-    }
-
-    // Bubbles rising and swaying, each popping at the surface.
-    for (var b = 0; b < 9; b++) {
-      final sx = _hash(b * 3 + 1), sp = _hash(b * 3 + 2), sz = _hash(b * 3 + 3);
-      final x = w * (0.06 + 0.88 * sx) + math.sin(t * (0.8 + sp) + b) * 3.2;
-      final surf = _yAt(front, x);
-      final span = (h - surf - 4).clamp(8.0, h);
-      final rise = ((t * (7 + 9 * sp) + b * 11.0) % (span + 6));
-      final y = h - 2 - rise;
-      if (y < surf + 2) continue;
-      final r = 0.9 + 1.7 * sz;
-      canvas.drawCircle(Offset(x, y), r, Paint()..color = Colors.white.withValues(alpha: dark ? 0.2 : 0.3));
-      canvas.drawCircle(Offset(x, y), r, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.7..color = Colors.white.withValues(alpha: dark ? 0.5 : 0.75));
-      canvas.drawCircle(Offset(x - r * 0.3, y - r * 0.3), r * 0.28, Paint()..color = Colors.white.withValues(alpha: 0.9));
-    }
-
-    // The walls of the glass: a darker edge and a bright reflection down each side, so it reads as water held in a cylinder.
-    final edge = Paint()
-      ..shader = LinearGradient(colors: [Colors.black.withValues(alpha: dark ? 0.28 : 0.12), Colors.transparent, Colors.transparent, Colors.black.withValues(alpha: dark ? 0.28 : 0.12)], stops: const [0, 0.1, 0.9, 1]).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), edge);
-    canvas.restore();
-
-    // The surface: a darker underside, a soft glow and a thin bright edge.
-    final line1 = Path()..moveTo(front.first.dx, front.first.dy);
+    // Just the edge of the near wave, in a lighter tone: no straight highlights, no dots.
+    final edge = Path()..moveTo(front.first.dx, front.first.dy);
     for (var i = 1; i < front.length - 1; i++) {
       final m = Offset((front[i].dx + front[i + 1].dx) / 2, (front[i].dy + front[i + 1].dy) / 2);
-      line1.quadraticBezierTo(front[i].dx, front[i].dy, m.dx, m.dy);
+      edge.quadraticBezierTo(front[i].dx, front[i].dy, m.dx, m.dy);
     }
-    line1.lineTo(front.last.dx, front.last.dy);
-    canvas.drawPath(line1.shift(const Offset(0, 1.6)), Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..color = deep.withValues(alpha: dark ? 0.3 : 0.2));
-    canvas.drawPath(line1, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.8)..color = Colors.white.withValues(alpha: dark ? 0.16 : 0.34));
-    canvas.drawPath(line1, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.3..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: dark ? 0.6 : 0.95));
-
-    // Foam: small white flecks on the crests, more of it where the water is climbing a wall, and glints sliding along the surface.
-    final foam = Paint()..color = Colors.white.withValues(alpha: dark ? 0.55 : 0.85);
-    for (var i = 2; i < n - 2; i++) {
-      final y = front[i].dy;
-      final isCrest = y < front[i - 1].dy && y < front[i + 1].dy && y < front[i - 2].dy && y < front[i + 2].dy;
-      final lift = (front[i - 2].dy + front[i + 2].dy) / 2 - y; // how sharp the crest is
-      if (isCrest && lift > 0.8) {
-        final r = math.min(2.0, 0.7 + lift * 0.35);
-        canvas.drawOval(Rect.fromCenter(center: Offset(front[i].dx, y + 0.4), width: r * 3.2, height: r * 1.3), foam);
-      }
-    }
-    if (climb > 0.35) {
-      for (var j = 0; j < 7; j++) {
-        final x = upSide > 0 ? w - 2 - _hash(j + 40) * 16 : 2 + _hash(j + 40) * 16;
-        final y = _yAt(front, x) + 1 + _hash(j + 50) * 4;
-        canvas.drawCircle(Offset(x, y), 0.8 + _hash(j + 60) * 1.4, foam);
-      }
-    }
-    for (var g = 0; g < 4; g++) {
-      final x = w * ((g * 0.31 + t * (0.035 + g * 0.006)) % 1.0);
-      final y = _yAt(front, x);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y - 0.4), width: 10.0 + 4.0 * g, height: 1.7), const Radius.circular(1.0)), Paint()..color = Colors.white.withValues(alpha: dark ? 0.55 : 0.9));
-    }
+    edge.lineTo(front.last.dx, front.last.dy);
+    canvas.drawPath(edge, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.2..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2)..color = Colors.white.withValues(alpha: dark ? 0.22 : 0.4));
+    canvas.drawPath(edge, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.1..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..color = Colors.white.withValues(alpha: dark ? 0.55 : 0.85));
   }
 
   @override
