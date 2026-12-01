@@ -85,12 +85,14 @@ class Post {
 
 class PostsData {
   final List<Post> posts;
-  final int usedThisMonth, monthlyLimit;
+  final int usedThisMonth;
+  /// Null means there is no monthly limit.
+  final int? monthlyLimit;
   const PostsData({required this.posts, required this.usedThisMonth, required this.monthlyLimit});
   factory PostsData.fromJson(Map<String, dynamic> j) => PostsData(
         posts: (j['posts'] as List? ?? []).map((e) => Post.fromJson(e)).toList(),
         usedThisMonth: j['usedThisMonth'] ?? 0,
-        monthlyLimit: j['monthlyLimit'] ?? 0,
+        monthlyLimit: j['monthlyLimit'] as int?,
       );
 }
 
@@ -127,8 +129,12 @@ class Invoice {
 class BillingInfo {
   final String plan, status; // status: trial | active | past_due | cancelled
   final int trialDay, trialLength;
+  /// The exact moment the trial ends, so the app can count down in hours, minutes and seconds.
+  final DateTime? trialEndsAt;
   final String afterTrialNote, billingEmail;
   final bool hasCard;
+  /// Whether the account may collect testimonials now. Features unlock from this, not from [status].
+  final bool canCollect;
   /// For example "Visa ending 4242". Empty when there is no card.
   final String cardLabel;
   /// True once the subscription was stopped. It runs until [endsOn], then nothing more is charged.
@@ -138,12 +144,14 @@ class BillingInfo {
   final List<Invoice> invoices;
   const BillingInfo({
     this.cardLabel = '',
+    this.canCollect = true,
     this.stopped = false,
     this.endsOn = '',
     required this.plan,
     required this.status,
     required this.trialDay,
     required this.trialLength,
+    this.trialEndsAt,
     required this.afterTrialNote,
     required this.billingEmail,
     required this.hasCard,
@@ -155,9 +163,11 @@ class BillingInfo {
         status: j['status'] ?? 'trial',
         trialDay: j['trialDay'] ?? 0,
         trialLength: j['trialLength'] ?? 15,
+        trialEndsAt: DateTime.tryParse('${j['trialEndsAt'] ?? ''}'),
         afterTrialNote: j['afterTrialNote'] ?? '',
         billingEmail: j['billingEmail'] ?? '',
         hasCard: j['hasCard'] == true,
+        canCollect: j['canCollect'] != false,
         cardLabel: j['cardLabel'] ?? '',
         stopped: j['stopped'] == true,
         endsOn: j['endsOn'] ?? '',
@@ -170,6 +180,19 @@ class AutomationSettings {
   bool requestAfterJob, autoInvite, thankYou, reminders, autoPublish, politeHours;
   int reminderCount, gapDays;
   String channel; // sms_email | sms | email | whatsapp
+  /// Hours to wait after a job before inviting the customer.
+  int sendAfterHours;
+  /// Nudge someone who was invited but has not recorded, after this many hours.
+  bool followUpUnrecorded;
+  int followUpHours;
+  /// Keep feedback of this many stars or fewer private: not offered for the website, social media or marketing.
+  bool lowRatingPrivate;
+  int lowRatingMax;
+  /// Answer a new request straight away with [leadReplyText].
+  bool leadAutoReply;
+  String leadReplyText;
+  /// One short summary a week.
+  bool weeklySummary;
   AutomationSettings({
     this.requestAfterJob = true,
     this.autoInvite = true,
@@ -180,6 +203,14 @@ class AutomationSettings {
     this.reminderCount = 2,
     this.gapDays = 3,
     this.channel = 'sms_email',
+    this.sendAfterHours = 2,
+    this.followUpUnrecorded = true,
+    this.followUpHours = 24,
+    this.lowRatingPrivate = true,
+    this.lowRatingMax = 3,
+    this.leadAutoReply = true,
+    this.leadReplyText = 'Thanks for getting in touch. We have your request and will come back to you within the hour.',
+    this.weeklySummary = true,
   });
   factory AutomationSettings.fromJson(Map<String, dynamic> j) => AutomationSettings(
         requestAfterJob: j['requestAfterJob'] ?? true,
@@ -191,6 +222,14 @@ class AutomationSettings {
         reminderCount: j['reminderCount'] ?? 2,
         gapDays: j['gapDays'] ?? 3,
         channel: j['channel'] ?? 'sms_email',
+        sendAfterHours: j['sendAfterHours'] ?? 2,
+        followUpUnrecorded: j['followUpUnrecorded'] ?? true,
+        followUpHours: j['followUpHours'] ?? 24,
+        lowRatingPrivate: j['lowRatingPrivate'] ?? true,
+        lowRatingMax: j['lowRatingMax'] ?? 3,
+        leadAutoReply: j['leadAutoReply'] ?? true,
+        leadReplyText: j['leadReplyText'] ?? 'Thanks for getting in touch. We have your request and will come back to you within the hour.',
+        weeklySummary: j['weeklySummary'] ?? true,
       );
   Map<String, dynamic> toJson() => {
         'requestAfterJob': requestAfterJob,
@@ -202,7 +241,22 @@ class AutomationSettings {
         'reminderCount': reminderCount,
         'gapDays': gapDays,
         'channel': channel,
+        'sendAfterHours': sendAfterHours,
+        'followUpUnrecorded': followUpUnrecorded,
+        'followUpHours': followUpHours,
+        'lowRatingPrivate': lowRatingPrivate,
+        'lowRatingMax': lowRatingMax,
+        'leadAutoReply': leadAutoReply,
+        'leadReplyText': leadReplyText,
+        'weeklySummary': weeklySummary,
       };
+}
+
+/// One line of the automations' activity log: what an automation did, and when.
+class AutomationLogEntry {
+  final String id, kind, text, when;
+  const AutomationLogEntry({required this.id, required this.kind, required this.text, required this.when});
+  factory AutomationLogEntry.fromJson(Map<String, dynamic> j) => AutomationLogEntry(id: '${j['id']}', kind: j['kind'] ?? '', text: j['text'] ?? '', when: j['when'] ?? '');
 }
 
 class BusinessProfile {
@@ -232,7 +286,9 @@ class PlatformViews {
 
 class InsightsData {
   final List<int> weeklyViews; // last 8 weeks, oldest first
-  final int totalViews, plays, linkClicks, avgWatchPercent;
+  final int totalViews;
+  /// Null means it is not measured. That is not the same as 0.
+  final int? plays, linkClicks, avgWatchPercent;
   final double responseRate; // 0..1
   final List<PlatformViews> byPlatform;
   const InsightsData({
@@ -247,9 +303,9 @@ class InsightsData {
   factory InsightsData.fromJson(Map<String, dynamic> j) => InsightsData(
         weeklyViews: List<int>.from(j['weeklyViews'] ?? const []),
         totalViews: j['totalViews'] ?? 0,
-        plays: j['plays'] ?? 0,
-        linkClicks: j['linkClicks'] ?? 0,
-        avgWatchPercent: j['avgWatchPercent'] ?? 0,
+        plays: j['plays'] as int?,
+        linkClicks: j['linkClicks'] as int?,
+        avgWatchPercent: j['avgWatchPercent'] as int?,
         responseRate: (j['responseRate'] ?? 0).toDouble(),
         byPlatform: (j['byPlatform'] as List? ?? []).map((e) => PlatformViews.fromJson(e)).toList(),
       );

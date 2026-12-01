@@ -745,15 +745,25 @@ class _MoreGridState extends State<_MoreGrid> {
       );
 }
 
+/// The message sent with the video link.
+String videoLinkMessage(String link) => 'Hi, would you record a short video about your experience? It takes two minutes and needs no account: $link';
+
+/// The address that opens the phone's messages, email or WhatsApp with [text] already written in.
+/// Spaces must go out as %20. A Uri built from queryParameters writes them as "+", and email apps show the plus signs.
+Uri shareUri(String channel, String text) {
+  final body = Uri.encodeComponent(text);
+  return switch (channel) {
+    'sms' => Uri.parse('sms:?body=$body'),
+    'email' => Uri.parse('mailto:?subject=${Uri.encodeComponent('A quick favour')}&body=$body'),
+    _ => Uri.parse('https://wa.me/?text=$body'),
+  };
+}
+
 /// "Get video link" sheet: copy / SMS / email / WhatsApp / preview / custom invitation.
 /// Opens the phone's own messages, email or WhatsApp with the video link already written in, or copies the link when that app is not there.
 Future<void> shareVideoLink(BuildContext context, String channel, {String link = 'https://viewrec.com/r/demo'}) async {
-  final text = 'Hi, would you record a short video about your experience? It takes two minutes and needs no account: $link';
-  final uri = switch (channel) {
-    'sms' => Uri(scheme: 'sms', queryParameters: {'body': text}),
-    'email' => Uri(scheme: 'mailto', queryParameters: {'subject': 'A quick favour', 'body': text}),
-    _ => Uri.https('wa.me', '/', {'text': text}),
-  };
+  final text = videoLinkMessage(link);
+  final uri = shareUri(channel, text);
   var ok = false;
   try {
     ok = await launchUrl(uri, mode: LaunchMode.externalApplication);

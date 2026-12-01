@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io' show File;
 import 'package:camera/camera.dart';
@@ -86,6 +88,7 @@ class _RecordScreenState extends State<RecordScreen> {
       busy = true;
     });
     try {
+      unawaited(repo.beginRecording(demoInviteToken)); // starts the session the server checks the recording against
       if (cams.isEmpty) cams = await availableCameras();
       if (cams.isEmpty) throw CameraException('none', 'No camera found on this device.');
       final cd = cams.firstWhere((c) => c.lensDirection == prefer, orElse: () => cams.first);
@@ -94,6 +97,10 @@ class _RecordScreenState extends State<RecordScreen> {
       final c = CameraController(cd, ResolutionPreset.medium, enableAudio: true);
       cam = c;
       await c.initialize();
+      // Keep the picture and the recording upright, portrait, on every phone. Without this an iPhone can show and record the camera turned on its side.
+      try {
+        await c.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
       if (!mounted) return;
       setState(() => busy = false);
     } on CameraException catch (e) {
@@ -548,11 +555,13 @@ class _RecordScreenState extends State<RecordScreen> {
     }
     final size = c.value.previewSize;
     if (size == null) return Center(child: CameraPreview(c));
+    // Android reports the preview sideways (wider than tall) and an iPhone can report it either way, so take the short side as the width and the long side as the height.
+    final shortSide = math.min(size.width, size.height), longSide = math.max(size.width, size.height);
     return SizedBox.expand(
       child: FittedBox(
         fit: BoxFit.cover,
         clipBehavior: Clip.hardEdge,
-        child: SizedBox(width: size.height, height: size.width, child: CameraPreview(c)),
+        child: SizedBox(width: shortSide, height: longSide, child: CameraPreview(c)),
       ),
     );
   }

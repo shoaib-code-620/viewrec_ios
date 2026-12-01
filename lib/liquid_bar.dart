@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'motion.dart';
 import 'theme.dart';
+import 'water_effect.dart';
 
 /// A calm "liquid" bottom bar.
 /// The bar and a bubble are drawn as one blob of liquid (metaball effect): the bubble rises out of the bar
@@ -27,6 +28,7 @@ class LiquidNavBar extends StatefulWidget {
 class _LiquidNavBarState extends State<LiquidNavBar> with TickerProviderStateMixin {
   late final AnimationController _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000), value: 1);
   late final AnimationController _ambient = AnimationController(vsync: this, duration: const Duration(seconds: 10))..repeat();
+  final WaterController _water = WaterController();
   late int _from = widget.selected;
   late int _to = widget.selected;
 
@@ -57,7 +59,11 @@ class _LiquidNavBarState extends State<LiquidNavBar> with TickerProviderStateMix
         child: LayoutBuilder(
           builder: (context, cons) {
             final w = cons.maxWidth;
-            return Stack(children: [
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) => _water.touch(e.localPosition.dx / w),
+              onPointerMove: (e) => _water.drag(e.localPosition.dx / w, e.delta.dx),
+              child: Stack(children: [
               Positioned.fill(
                 child: IgnorePointer(
                   child: RepaintBoundary(
@@ -78,8 +84,17 @@ class _LiquidNavBarState extends State<LiquidNavBar> with TickerProviderStateMix
                   ),
                 ),
               ),
+              // The water that follows the phone's tilt lives only in the bar, in Special mode, and stays out when "reduce motion" is on.
+              if (C.special && !reduceMotion(context))
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: LiquidNavBar.rise,
+                  height: LiquidNavBar.barHeight,
+                  child: ClipRRect(borderRadius: BorderRadius.circular(34), child: WaterEffect(controller: _water)),
+                ),
               Positioned(left: 0, right: 0, top: LiquidNavBar.rise, height: LiquidNavBar.barHeight, child: Row(children: widget.children)),
-            ]);
+            ]));
           },
         ),
       );

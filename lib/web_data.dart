@@ -212,11 +212,10 @@ class VideoSettings {
 class EmbedItem {
   final String id, name, layout, created; // layout: wall | carousel
   final int count;
-  const EmbedItem({required this.id, required this.name, required this.layout, required this.count, required this.created});
-  factory EmbedItem.fromJson(Map<String, dynamic> j) => EmbedItem(id: '${j['id']}', name: j['name'] ?? '', layout: j['layout'] ?? 'wall', count: j['count'] ?? 0, created: j['created'] ?? '');
-
-  /// The snippet a business pastes into their own website.
-  String get code => '<script src="https://viewrec.com/api/embed/$id" async></script>';
+  /// Whether the website login has been sent to our team: 'none' or 'received'.
+  final String setup;
+  const EmbedItem({required this.id, required this.name, required this.layout, required this.count, required this.created, this.setup = 'none'});
+  factory EmbedItem.fromJson(Map<String, dynamic> j) => EmbedItem(id: '${j['id']}', name: j['name'] ?? '', layout: j['layout'] ?? 'wall', count: j['count'] ?? 0, created: j['created'] ?? '', setup: j['setup'] ?? 'none');
 }
 
 class SignedInDevice {
@@ -299,6 +298,8 @@ abstract class WebRepo {
   Future<List<EmbedItem>> embeds();
   Future<EmbedItem> createEmbed({required String name, required String layout, required int count});
   Future<void> deleteEmbed(String id);
+  /// Sends the website login to our team so they can put the embed on the site. The server keeps it encrypted and never returns it.
+  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''});
 
   // Support is a conversation like the Inbox: text, photos, files, voice notes, ticks, edit and delete.
   // You are the 'business' side and the ViewRec team is the 'customer' side, so the same message type is used.
@@ -607,7 +608,7 @@ class MockWebRepo implements WebRepo {
   }
 
   // embeds
-  final _embeds = [const EmbedItem(id: 'e1', name: 'Home page wall', layout: 'wall', count: 6, created: '10 days ago')];
+  final _embeds = [const EmbedItem(id: 'e1', name: 'Home page wall', layout: 'wall', count: 6, created: '10 days ago', setup: 'received')];
   @override
   Future<List<EmbedItem>> embeds() => _w(List.of(_embeds));
   @override
@@ -620,6 +621,16 @@ class MockWebRepo implements WebRepo {
   @override
   Future<void> deleteEmbed(String id) async {
     _embeds.removeWhere((e) => e.id == id);
+    await _w(null);
+  }
+
+  @override
+  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) async {
+    final i = _embeds.indexWhere((e) => e.id == id);
+    if (i >= 0) {
+      final e = _embeds[i];
+      _embeds[i] = EmbedItem(id: e.id, name: e.name, layout: e.layout, count: e.count, created: e.created, setup: 'received');
+    }
     await _w(null);
   }
 
@@ -902,6 +913,9 @@ class ApiWebRepo implements WebRepo {
       EmbedItem.fromJson(await _call('POST', '/api/v1/embeds', {'name': name, 'layout': layout, 'count': count}));
   @override
   Future<void> deleteEmbed(String id) => _call('DELETE', '/api/v1/embeds/$id');
+  @override
+  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) =>
+      _call('POST', '/api/v1/embeds/$id/access', {'host': host, 'site': site, 'username': username, 'password': password, 'note': note});
 
   @override
   Future<List<ThreadMessage>> supportThread() async => _list(await _call('GET', '/api/v1/support/thread'), ThreadMessage.fromJson);

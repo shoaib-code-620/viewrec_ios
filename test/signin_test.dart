@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:viewrec/guide.dart';
+import 'package:viewrec/repo.dart' show dummyLogin;
 import 'package:viewrec/screens/sign_in.dart';
 import 'package:viewrec/shell.dart';
 import 'package:viewrec/theme.dart';
@@ -64,6 +65,8 @@ void main() {
     C.special = false;
     SharedPreferences.setMockInitialValues({});
     GuideStore.resetForTest();
+    dummyLogin = false; // the real checks, not the demo sign-in
+    addTearDown(() => dummyLogin = true);
     await t.pumpWidget(MaterialApp(theme: buildTheme(dark: false), home: const SignInScreen()));
     for (var i = 0; i < 15; i++) {
       await t.pump(const Duration(milliseconds: 100));
@@ -86,6 +89,39 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Add your customers'), findsOneWidget, reason: 'signed in: the welcome tour opens');
+    await t.tap(find.byKey(const ValueKey('tour_skip')));
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
+
+  testWidgets('while the servers are not live the sign-in is a demo: any email and even an empty password go in', (t) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    C.dark = false;
+    C.special = false;
+    SharedPreferences.setMockInitialValues({});
+    GuideStore.resetForTest();
+    expect(dummyLogin, true, reason: 'on by default');
+    await t.pumpWidget(MaterialApp(theme: buildTheme(dark: false), home: const SignInScreen()));
+    for (var i = 0; i < 15; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.byKey(const ValueKey('signin_email')));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.enterText(find.byType(TextField).at(0), 'anyone@example.com');
+    await t.enterText(find.byType(TextField).at(1), '');
+    await t.tap(find.text('Sign in'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('signin_error')), findsNothing);
+    expect(find.text('Add your customers'), findsOneWidget, reason: 'in, with no password');
     await t.tap(find.byKey(const ValueKey('tour_skip')));
     for (var i = 0; i < 120; i++) {
       await t.pump(const Duration(milliseconds: 100));

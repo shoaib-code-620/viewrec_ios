@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -18,6 +19,10 @@ abstract class Repo {
 
   /// Signs in with email and password. Throws with a message the person can read (for example "Email or password is not right").
   Future<void> signIn(String email, String password);
+  /// True when cards are added on a hosted payment page in the browser (the real server), not in a form in the app.
+  bool get hostedPayment;
+  /// Tells the server a customer is about to record, so the recording can be marked as made in one session. Best effort: it never blocks recording.
+  Future<void> beginRecording(String inviteToken);
   Future<void> signOut();
 
   Future<List<Customer>> customers();
@@ -96,6 +101,11 @@ abstract class Repo {
 
   Future<AutomationSettings> automations();
   Future<void> saveAutomations(AutomationSettings s);
+  /// What the automations did lately, newest first.
+  Future<List<AutomationLogEntry>> automationLog();
+
+  /// Saves the business logo. The server ticks "Add your logo" on the Get started checklist.
+  Future<void> uploadLogo(String path);
 
   Future<BusinessProfile> profile();
   Future<void> saveProfile(BusinessProfile p);
@@ -134,6 +144,9 @@ final Repo repo = !usingMock
 bool get usingWebsite => _websiteUrl.isNotEmpty;
 
 /// True when the app talks to a server for at least the mobile-only parts.
+/// While the real servers are not live, the sign-in screen lets anyone in. Turn it off with --dart-define=DUMMY_LOGIN=false.
+bool dummyLogin = const bool.fromEnvironment('DUMMY_LOGIN', defaultValue: true);
+
 bool get usingServer => !usingMock || _mobileApiUrl.isNotEmpty;
 
 // ===========================================================================
@@ -143,6 +156,12 @@ bool get usingServer => !usingMock || _mobileApiUrl.isNotEmpty;
 class MockRepo implements Repo {
   /// Simulated network delay, so loading states are visible and testable.
   static const _lag = Duration(milliseconds: 650);
+  @override
+  bool get hostedPayment => false;
+
+  @override
+  Future<void> beginRecording(String inviteToken) async {}
+
   @override
   Future<void> signIn(String email, String password) async {
     await _wait(null);
@@ -198,7 +217,7 @@ class MockRepo implements Repo {
         videoLink: 'https://viewrec.com/r/demo',
         approved: _videos.where((v) => v.status == 'approved' || v.status == 'published').length,
         published: _videos.where((v) => v.status == 'published' || v.platforms.isNotEmpty).length,
-        hasLogo: false,
+        hasLogo: _hasLogo,
         verified: false,
         hasGroup: true,
         remindersSet: true,
@@ -643,6 +662,7 @@ class MockRepo implements Repo {
       status: 'trial',
       trialDay: 4,
       trialLength: 15,
+      trialEndsAt: DateTime.now().add(const Duration(days: 11, hours: 6, minutes: 24)),
       afterTrialNote: _stopped ? 'Your subscription is stopped. Nothing more will be charged.' : 'then \$$price a month on $_planName, on the same card.',
       billingEmail: 'demo@viewrec.com',
       hasCard: _card.isNotEmpty,
@@ -702,6 +722,20 @@ class MockRepo implements Repo {
   Future<AutomationSettings> automations() => _wait(AutomationSettings.fromJson(_automations.toJson()));
 
   @override
+  Future<List<AutomationLogEntry>> automationLog() => _wait(const [
+        AutomationLogEntry(id: 'l1', kind: 'invite', text: 'Invitation sent to Priya Nair after waiting 2 hours.', when: '2 h ago'),
+        AutomationLogEntry(id: 'l2', kind: 'follow_up', text: 'Follow-up sent to Sarah Mitchell: "Need a hand? It takes two minutes."', when: 'Yesterday'),
+        AutomationLogEntry(id: 'l3', kind: 'lead_reply', text: "Replied to Tom Brennan's request straight away.", when: 'Yesterday'),
+      ]);
+
+  bool _hasLogo = false;
+  @override
+  Future<void> uploadLogo(String path) async {
+    _hasLogo = true;
+    await _wait(null);
+  }
+
+  @override
   Future<void> saveAutomations(AutomationSettings s) async {
     _automations = AutomationSettings.fromJson(s.toJson());
     await _wait(null);
@@ -748,10 +782,13 @@ String _videoSubtype(XFile f) => switch (_videoExt(f)) { 'mov' => 'quicktime', '
 class ApiAuth {
   static String? token;
   static String? refreshToken;
+  /// The business being worked in, when it is not the person's own. Sent as X-Workspace-Id on every request.
+  static String? workspaceId;
   static const appVersion = '1.0.0';
   static Map<String, String> headers({bool json = false}) => {
         if (json) 'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
+        if (workspaceId != null) 'X-Workspace-Id': workspaceId!,
         'X-App-Version': appVersion,
         'X-App-Platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
       };
@@ -760,6 +797,39 @@ class ApiAuth {
 class ApiRepo implements Repo {
   final String base;
   ApiRepo(this.base);
+
+  /// One id for each action. The server answers a repeated request with the same key once, so a retry never sends a message twice.
+  static String newKey() {
+    final r = Random.secure();
+    String h(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+    return '${h(8)}-${h(4)}-4${h(3)}-${(8 + r.nextInt(4)).toRadixString(16)}${h(3)}-${h(12)}';
+  }
+
+  /// The words for why the server did not send to somebody.
+  static String skipReason(String code) => switch (code) {
+        'opted_out' => 'This customer has asked not to be contacted.',
+        'recently_contacted' => 'They were contacted recently. Please wait before sending again.',
+        'no_contact_details' => 'There is no phone number or email for that way of sending.',
+        'quiet_hours_waiting' => 'It is outside sending hours (11am to 8pm US Eastern). Nothing was sent. Try again later.',
+        'plan_limit' => 'You have no reminders left on your plan.',
+        'not_invited' => 'Send an invitation first.',
+        'send_failed' => 'It could not be sent. Try again later.',
+        _ => 'It was not sent.',
+      };
+
+  /// What the server says about a send: a 200 does not mean it went out. Throws the reason when nothing was sent.
+  static void checkSent(dynamic r) {
+    if (r is! Map) return;
+    final sent = (r['sent'] as num?)?.toInt() ?? 0;
+    final skipped = r['skipped'];
+    if (sent == 0 && skipped is List && skipped.isNotEmpty) {
+      final first = skipped.first;
+      throw Exception(skipReason(first is Map ? '${first['reason']}' : '$first'));
+    }
+  }
+
+  /// For each invitation link: the session started before recording, and how many times the camera was opened.
+  final Map<String, ({String id, int attempts})> _sessions = {};
 
   static const _timeout = Duration(seconds: 10);
 
@@ -833,9 +903,11 @@ class ApiRepo implements Repo {
     return jsonDecode(r.body);
   }
 
-  Future<dynamic> _send(String method, String p, [Map<String, dynamic>? body]) async {
+  Future<dynamic> _send(String method, String p, [Map<String, dynamic>? body, bool once = false]) async {
+    final key = once ? newKey() : null; // made here, so a retry after a refreshed login reuses it
     final r = await _retrying(() async {
       final req = http.Request(method, _u(p))..headers.addAll(ApiAuth.headers(json: true));
+      if (key != null) req.headers['Idempotency-Key'] = key;
       if (body != null) req.body = jsonEncode(body);
       return http.Response.fromStream(await req.send().timeout(_timeout));
     });
@@ -851,14 +923,22 @@ class ApiRepo implements Repo {
 
   @override
   Future<Customer> addCustomer({required String name, required String job, String? contact}) async =>
-      Customer.fromJson(await _send('POST', '/api/v1/customers', {'name': name, 'job': job, 'contact': contact}));
+      Customer.fromJson(await _send('POST', '/api/v1/customers', {'name': name, 'job': job, 'contact': contact}, true));
 
   @override
-  Future<void> setCustomerStatus(String id, String status) => _send('PATCH', '/api/v1/customers/$id', {'status': status});
+  Future<void> setCustomerStatus(String id, String status) async {
+    // Inviting goes through the sending rules (opt-outs, sending hours, how recently they were contacted), not a plain status change.
+    if (status == 'invited') {
+      checkSent(await _send('POST', '/api/v1/invitations', {'customerIds': [id], 'channel': 'sms_email'}, true));
+      return;
+    }
+    await _send('PATCH', '/api/v1/customers/$id', {'status': status});
+  }
 
   @override
   Future<int> remindCustomer(String id) async {
     final r = await _send('POST', '/api/v1/customers/$id/remind');
+    checkSent(r);
     return (r is Map ? r['nudges'] : null) as int? ?? 1;
   }
 
@@ -897,7 +977,7 @@ class ApiRepo implements Repo {
 
   @override
   Future<ThreadMessage> sendLeadMessage(String leadId, String text) async =>
-      ThreadMessage.fromJson(await _send('POST', '/api/v1/leads/$leadId/messages', {'text': text}));
+      ThreadMessage.fromJson(await _send('POST', '/api/v1/leads/$leadId/messages', {'text': text}, true));
 
   // See MOBILE_API.md for every address, request and response.
   @override
@@ -1038,10 +1118,10 @@ class ApiRepo implements Repo {
   Future<List<AppNotification>> notifications() async => (await _get('/api/v1/notifications') as List).map((e) => AppNotification.fromJson(e)).toList();
 
   @override
-  Future<void> markNotificationRead(String id) => _send('POST', '/api/v1/notifications/$id/read');
+  Future<void> markNotificationRead(String id) => _send('POST', '/api/v1/notifications/read', {'ids': [id]});
 
   @override
-  Future<void> markAllNotificationsRead() => _send('POST', '/api/v1/notifications/read-all');
+  Future<void> markAllNotificationsRead() => _send('POST', '/api/v1/notifications/read', {'all': true});
 
   @override
   Future<BillingInfo> billing() async => BillingInfo.fromJson(await _get('/api/v1/billing'));
@@ -1056,8 +1136,12 @@ class ApiRepo implements Repo {
   Future<void> resumeSubscription() => _send('POST', '/api/v1/billing/resume');
 
   @override
+  bool get hostedPayment => true;
+
+  /// The address of the secure payment page. The card is typed there, in the browser, never in the app.
+  @override
   Future<String?> startCardSetup() async {
-    final r = await _send('POST', '/api/v1/billing/card-setup');
+    final r = await _get('/api/v1/billing/checkout-link');
     return (r is Map ? r['url'] : null) as String?;
   }
 
@@ -1065,8 +1149,8 @@ class ApiRepo implements Repo {
   Future<void> removeCard() => _send('DELETE', '/api/v1/billing/card');
 
   @override
-  Future<void> saveCard({required String number, required String name, required String expiry, required String cvc}) =>
-      _send('POST', '/api/v1/billing/card', {'number': number.replaceAll(RegExp(r'\D'), ''), 'name': name, 'expiry': expiry, 'cvc': cvc});
+  Future<void> saveCard({required String number, required String name, required String expiry, required String cvc}) async =>
+      throw Exception('Cards are added on the secure payment page, not in the app.');
 
   @override
   Future<AutomationSettings> automations() async => AutomationSettings.fromJson(await _get('/api/v1/automations'));
@@ -1075,17 +1159,71 @@ class ApiRepo implements Repo {
   Future<void> saveAutomations(AutomationSettings s) => _send('PUT', '/api/v1/automations', s.toJson());
 
   @override
+  Future<List<AutomationLogEntry>> automationLog() async {
+    final r = await _get('/api/v1/automations/log');
+    return (r as List).map((e) => AutomationLogEntry.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  // POST /api/v1/profile/logo as multipart: file.
+  @override
+  Future<void> uploadLogo(String path) async {
+    final req = http.MultipartRequest('POST', _u('/api/v1/profile/logo'))
+      ..headers.addAll(ApiAuth.headers())
+      ..files.add(await http.MultipartFile.fromPath('file', path));
+    http.StreamedResponse res;
+    try {
+      res = await req.send().timeout(const Duration(minutes: 2));
+    } catch (_) {
+      throw Exception('Could not reach the server. Check your connection and try again.');
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode >= 400) {
+      String msg = 'Upload failed (${res.statusCode})';
+      try {
+        msg = jsonDecode(body)['error'] ?? msg;
+      } catch (_) {}
+      throw Exception(msg);
+    }
+  }
+
+  @override
   Future<BusinessProfile> profile() async => BusinessProfile.fromJson(await _get('/api/v1/profile'));
 
   @override
   Future<void> saveProfile(BusinessProfile p) => _send('PUT', '/api/v1/profile', p.toJson());
 
+  /// What the customer agreed to. The server needs at least one place (website, social or marketing) set to true.
+  static Map<String, dynamic> consentJson(Set<String> uses, String agreedAt) => {
+        'agreed': true,
+        'agreedAt': agreedAt,
+        'singleSession': true,
+        'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+        'website': uses.contains('website'),
+        'social': uses.contains('social'),
+        'marketing': uses.contains('marketing'),
+      };
+
+  @override
+  Future<void> beginRecording(String inviteToken) async {
+    final before = _sessions[inviteToken]?.attempts ?? 0;
+    try {
+      final r = await http.post(_u('/api/v1/public/invites/$inviteToken/session'), headers: ApiAuth.headers(json: true)).timeout(_timeout);
+      if (r.statusCode == 201 || r.statusCode == 200) {
+        final id = (jsonDecode(r.body) as Map)['captureSessionId'];
+        if (id is String) _sessions[inviteToken] = (id: id, attempts: before + 1);
+      }
+    } catch (_) {
+      // Without a session the recording is still saved, only it cannot be marked as verified.
+    }
+  }
+
   @override
   Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) =>
       _send('POST', '/api/v1/public/invites/$inviteToken/written', {
+        if (clientName.trim().isNotEmpty) 'name': clientName.trim(),
         'rating': rating,
         'text': text,
-        'consent': {'agreed': true, 'agreedAt': agreedAt, 'singleSession': true, 'platform': kIsWeb ? 'web' : defaultTargetPlatform.name},
+        'consent': consentJson(uses, agreedAt),
       });
 
   @override
@@ -1100,17 +1238,18 @@ class ApiRepo implements Repo {
 
     final req = http.MultipartRequest('POST', _u('/api/v1/public/invites/$inviteToken/video'))
       ..headers.addAll(ApiAuth.headers())
-      ..fields['consent'] = jsonEncode({
-        'agreed': true,
-        'agreedAt': agreedAt,
-        'singleSession': true,
-        'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-      })
+      ..fields['consent'] = jsonEncode(consentJson(uses, agreedAt))
       ..fields['duration'] = duration
       ..fields['rating'] = '$rating'
       ..fields['avatar'] = avatar ?? ''
       ..files.add(http.MultipartFile('video', stream, total,
           filename: 'testimonial.${_videoExt(file)}', contentType: MediaType('video', _videoSubtype(file))));
+    if (clientName.trim().isNotEmpty) req.fields['name'] = clientName.trim();
+    final session = _sessions[inviteToken];
+    if (session != null) {
+      req.fields['captureSessionId'] = session.id;
+      req.fields['captureReport'] = jsonEncode({'captureMethod': 'in_session_recording', 'durationSeconds': WebsiteApi.seconds(duration), 'attempts': session.attempts});
+    }
 
     http.StreamedResponse res;
     try {
@@ -1163,6 +1302,8 @@ class HybridRepo extends MockRepo {
     return site.submitWritten(token: inviteToken, clientName: clientName, rating: rating, text: text, uses: uses);
   }
 
+  @override
+  Future<void> beginRecording(String inviteToken) => website == null ? api.beginRecording(inviteToken) : Future.value();
   @override
   Future<void> signIn(String email, String password) => api.signIn(email, password);
   @override

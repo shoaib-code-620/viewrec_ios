@@ -52,13 +52,13 @@ class InsightsScreen extends StatelessWidget {
                       Row(children: [
                         Expanded(child: StatCard(icon: Icons.visibility_rounded, label: 'Views', value: _k(d.totalViews), delta: growth >= 0 ? '+$growth% this week' : '$growth% this week')),
                         const SizedBox(width: 12),
-                        Expanded(child: StatCard(icon: Icons.play_circle_outline_rounded, label: 'Plays', value: _k(d.plays))),
+                        Expanded(child: StatCard(icon: Icons.play_circle_outline_rounded, label: 'Plays', value: d.plays == null ? '—' : _k(d.plays!))),
                       ]),
                       const SizedBox(height: 12),
                       Row(children: [
-                        Expanded(child: StatCard(icon: Icons.ads_click_rounded, label: 'Link clicks', value: _k(d.linkClicks))),
+                        Expanded(child: StatCard(icon: Icons.ads_click_rounded, label: 'Link clicks', value: d.linkClicks == null ? '—' : _k(d.linkClicks!))),
                         const SizedBox(width: 12),
-                        Expanded(child: StatCard(icon: Icons.timelapse_rounded, label: 'Avg. watched', value: '${d.avgWatchPercent}%')),
+                        Expanded(child: StatCard(icon: Icons.timelapse_rounded, label: 'Avg. watched', value: d.avgWatchPercent == null ? '—' : '${d.avgWatchPercent}%')),
                       ]),
                       const SectionHeader('Views per week'),
                       AppCard(

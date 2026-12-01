@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -166,6 +168,10 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
       final cd = cams.firstWhere((x) => x.lensDirection == CameraLensDirection.front, orElse: () => cams.first);
       c = CameraController(cd, ResolutionPreset.medium, enableAudio: false);
       await _within(c.initialize(), const Duration(seconds: 8));
+      // Keep the picture upright, portrait, on every phone. Without this an iPhone can show the camera turned on its side.
+      try {
+        await c.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
       if (!mounted || gen != camGeneration) {
         await c.dispose();
         return;
@@ -295,8 +301,9 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
     Widget preview;
     if (c != null && c.value.isInitialized && c.value.previewSize != null) {
       final s = c.value.previewSize!;
+      // The short side is the width and the long side the height, whichever way the phone reports the preview.
       preview = SizedBox.expand(
-        child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: s.height, height: s.width, child: CameraPreview(c))),
+        child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: math.min(s.width, s.height), height: math.max(s.width, s.height), child: CameraPreview(c))),
       );
     } else {
       preview = const DecoratedBox(

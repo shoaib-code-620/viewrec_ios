@@ -28,12 +28,14 @@ class _LiquidBackdropState extends State<LiquidBackdrop> with SingleTickerProvid
   Widget build(BuildContext context) {
     final still = reduceMotion(context);
     return IgnorePointer(
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) => CustomPaint(painter: _BackdropPainter(still ? 0.2 : _c.value, C.dark, C.special), size: Size.infinite),
+      child: Stack(fit: StackFit.expand, children: [
+        RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => CustomPaint(painter: _BackdropPainter(still ? 0.2 : _c.value, C.dark, C.special), size: Size.infinite),
+          ),
         ),
-      ),
+      ]),
     );
   }
 }

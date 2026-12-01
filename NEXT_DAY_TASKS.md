@@ -65,3 +65,57 @@ An avatar for the customer's face, for when they are camera-shy: relatable, look
 
 ### Special mode, clarified (user, 26 Nov)
 Special mode is a theme like Light and Dark. When it is on it applies to the WHOLE application (a more aesthetic, premium look with many animations). The Instagram-style bottom navigation and Instagram-like features and UI are ONLY on the Media page.
+
+## Added 1 Dec 2026 (user, pasted)
+- Content video download.
+- Make the animation on the sign-up page relevant (to the product).
+- The weather in the navigation bar should animate with the motion of the phone.
+- Embed website function: when the user asks for it, the app asks for their website credentials, shown with a lock icon.
+  - Give them a booklet before that step.
+  - After the customer taps the lock icon, send them an email.
+  - Also add a "Website" button.
+- Additional services in the app (today only marketing exists):
+  - Add an investor dashboard.
+  - Add badges for sellers.
+- Badge levels: documents only; documents and some jobs only; documents, jobs and all of them five stars.
+- Request information and request review link.
+- The business should be able to see information about itself on our platform: relevant content, news and similar.
+
+## Added 1 Dec 2026: Hamza's real app API (files in hamza_api/)
+Files: ViewRec-App-API.md (what is built and what differs), ViewRec-App-API.openapi.yaml (all requests and answers), ViewRec-App-API-examples.md (curl examples, recorded on a LOCAL copy, not staging).
+Status: built and tested locally (291 of 291 tests). NOT on staging yet. Planned address https://staging.viewrec.com (does not exist; the site owner must create it in Hostinger). Login and three tokens come later through a password manager. App setting when ready: API_URL=https://staging.viewrec.com (no /api/v1).
+
+### Built on his side
+Login and 2-step, password reset, /me, overview, insights, notifications, testimonials (videos), customers and import, invitations and reminders, leads and replies, posts, accounts, profile, automations, billing and checkout link, gallery, support (text only), workspaces, customer recording (session, video, written).
+Not built yet: Media tab, push notifications, groups/calendar/templates/verification/review requests/referrals/video settings/embeds/security/marketing email, lead attachments/edit/delete/calls, support attachments.
+
+### Changes the app needs (his list, in his order of importance)
+1. Consent must say where the review can be used: send website, social, marketing, at least one true, asked of the customer (agreed alone returns 422).
+2. With an avatar, send audio only (video + avatar is refused 422). Thumbnail with voice is ignored.
+3. Use the avatar ids returned with the invite link (not fox/owl; me: avatars not supported). Not limited to Pro.
+4. Shared links carry no customer name: if customer is empty, ask for a name and send it as name.
+5. Call POST /public/invites/{token}/session before the camera opens; send captureSessionId and captureReport with the video.
+6. Check sent and skipped on every send (200 does not mean sent). Reasons: opted_out, recently_contacted, no_contact_details, quiet_hours_waiting (nothing queued, send again later), plan_limit, not_invited, send_failed.
+7. Handle null: plays, linkClicks, avgWatchPercent, and monthlyLimit mean "not measured" or "no limit", not 0.
+8. Handle new values: billing status none; testimonial status rejected; message status sending/failed; platform threads.
+9. Use canCollect to unlock features, not status.
+10. Send X-Workspace-Id on every request in another business.
+11. Do not refresh tokens after a failed login or 2-step code (also 401).
+12. Use Idempotency-Key (new UUID per action) on invitations, messages, replies.
+
+### Differences from our own backend and app (to reconcile)
+- Paths: his are /api/v1/... with login at /auth/login; compare with our viewrec-api and the app's ApiRepo; our stand-in can be dropped for his once staging is live.
+- Card form: no POST /billing/card. Use GET /billing/checkout-link and open the url in the phone browser (Authorize.Net page), then re-read /billing. Replace the in-app card form.
+- Sending rules: sending hours are 11am to 8pm US Eastern; WhatsApp and custom invite text return 422; xlsx import not supported (CSV only, 5,000 rows, dates YYYY-MM-DD).
+- Automations: only reminders, reminderCount, gapDays work; channel must be sms_email.
+- Accounts: connecting opens redirectUrl in the browser; only Facebook, Instagram, LinkedIn, Threads can post; Google/website/YouTube/TikTok/Pinterest return 422.
+- Leads: add decision (share contact details or decline, once only); replies go by email; only sending/sent/failed.
+- Plan note: $49 Standard after trial is not offered; afterTrialNote says Pro at $149/month.
+- Media (feed, stories, etc.) and push are not his: they stay on our viewrec-api (features.media is false on his side).
+- Known website bug: public emails containing the letter s (e.g. sales@) are refused with 422 on profile save. One-line fix, needs approval.
+- Still needed from the site owner: create staging in Hostinger, then Hamza runs scripts/staging-api.mjs to record real examples. Email stays off on staging (no 2-step, reset, sent invites, lead replies).
+
+## Added 1 Dec 2026 (later)
+- Water effect in Special mode, controlled by the phone's motion sensor (gyroscope): the water moves as the phone tilts and turns. Only in Special mode, off in Light and Dark.
+  - Probably the same thing as the earlier note "the weather in the navigation bar should animate with the phone's motion": confirm with the user whether the water is the navigation bar, the whole background, or both.
+  - Needs a sensor package (for example sensors_plus), a fallback when a phone has no sensor, and a calm default when the user has "reduce motion" on.

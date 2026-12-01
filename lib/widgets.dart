@@ -779,7 +779,8 @@ class Field extends StatelessWidget {
   final TextInputType? keyboard;
   final ValueChanged<String>? onChanged;
   final String? initial;
-  const Field(this.label, {super.key, this.hint, this.controller, this.lines = 1, this.keyboard, this.onChanged, this.initial});
+  final bool obscure;
+  const Field(this.label, {super.key, this.hint, this.controller, this.lines = 1, this.keyboard, this.onChanged, this.initial, this.obscure = false});
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder b(Color c) =>
@@ -792,8 +793,11 @@ class Field extends StatelessWidget {
         TextFormField(
           controller: controller,
           initialValue: controller == null ? initial : null,
-          minLines: lines,
-          maxLines: lines,
+          minLines: obscure ? 1 : lines,
+          maxLines: obscure ? 1 : lines,
+          obscureText: obscure,
+          enableSuggestions: !obscure,
+          autocorrect: !obscure,
           keyboardType: keyboard,
           onChanged: onChanged,
           decoration: InputDecoration(
@@ -818,8 +822,8 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
       useSafeArea: true,
       backgroundColor: C.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-      builder: (_) => Padding(
-        padding: EdgeInsets.fromLTRB(22, 10, 22, 22 + MediaQuery.of(context).viewInsets.bottom),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(22, 10, 22, 22 + MediaQuery.of(sheetContext).viewInsets.bottom),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(

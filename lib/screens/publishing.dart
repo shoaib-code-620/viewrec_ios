@@ -44,20 +44,20 @@ class _PublishingBodyState extends State<_PublishingBody> {
         Row(children: [
           Expanded(child: StatCard(icon: Icons.schedule_rounded, label: 'Scheduled', value: '$scheduled')),
           const SizedBox(width: 12),
-          Expanded(child: StatCard(icon: Icons.check_circle_outline_rounded, label: 'This month', value: '${d.usedThisMonth}', delta: 'of ${d.monthlyLimit} posts')),
+          Expanded(child: StatCard(icon: Icons.check_circle_outline_rounded, label: 'This month', value: '${d.usedThisMonth}', delta: d.monthlyLimit == null ? 'no monthly limit' : 'of ${d.monthlyLimit} posts')),
         ]),
         const SizedBox(height: 14),
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               const Text('Monthly posts', style: TextStyle(fontWeight: FontWeight.w700)),
-              Text('${d.usedThisMonth} / ${d.monthlyLimit}', style: TextStyle(color: C.primary, fontWeight: FontWeight.w800)),
+              Text(d.monthlyLimit == null ? '${d.usedThisMonth} this month' : '${d.usedThisMonth} / ${d.monthlyLimit}', style: TextStyle(color: C.primary, fontWeight: FontWeight.w800)),
             ]),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LiquidProgress(
-                value: d.monthlyLimit == 0 ? 0 : d.usedThisMonth / d.monthlyLimit,
+                value: (d.monthlyLimit ?? 0) == 0 ? 0 : d.usedThisMonth / d.monthlyLimit!,
                 minHeight: 8,
                 backgroundColor: C.surface2,
                 color: C.primary,

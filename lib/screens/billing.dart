@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../async_view.dart';
@@ -5,6 +6,7 @@ import '../data.dart';
 import '../liquid_widgets.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../entitlement.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'pricing.dart';
@@ -85,7 +87,12 @@ class BillingScreen extends StatelessWidget {
                   ])),
                   if (b.status == 'trial' && !b.stopped) ...[
                     const SizedBox(height: 14),
-                    Text('Day ${b.trialDay} of ${b.trialLength} of your trial', style: TextStyle(color: C.muted, fontSize: 13)),
+                    b.trialEndsAt != null
+                        ? TrialCountdown(
+                            end: b.trialEndsAt!,
+                            builder: (context, left) => Text(left <= Duration.zero ? 'Your trial has ended' : 'Your trial ends in ${formatTrialLeft(left)}', style: TextStyle(color: C.muted, fontSize: 13)),
+                          )
+                        : Text('Day ${b.trialDay} of ${b.trialLength} of your trial', style: TextStyle(color: C.muted, fontSize: 13)),
                     const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(3),
@@ -305,6 +312,39 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
     if (mounted) setState(() => busy = false);
   }
 
+  /// On the real server the card is typed on a secure page in the browser. Coming back, the plan is read again, because returning does not prove the payment.
+  Future<void> _openPaymentPage() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final url = await repo.startCardSetup();
+      final ok = url != null && await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) setState(() => error = "Couldn't open the payment page. Try again.");
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _checkPayment() async {
+    setState(() => busy = true);
+    try {
+      final b = await repo.billing();
+      if (mounted) {
+        setState(() {
+          card = b.cardLabel;
+          adding = b.cardLabel.isEmpty;
+        });
+        showMsg(context, b.hasCard ? 'Card saved' : 'No payment yet. If you just paid, wait a moment and check again.');
+      }
+    } catch (_) {
+      if (mounted) showMsg(context, "Couldn't check your plan. Try again.");
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
   Future<void> _remove() async {
     setState(() => busy = true);
     try {
@@ -343,7 +383,24 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
               ],
             ]),
           ),
-          if (adding) ...[
+          if (adding && repo.hostedPayment) ...[
+            const SectionHeader('Secure payment page'),
+            AppCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Muted('You type your card on our payment provider\'s secure page in your browser. The app never sees it.', size: 13.5),
+                const SizedBox(height: 14),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(error!, style: const TextStyle(color: Color(0xFFE5484D), fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+                AppButton(busy ? 'Please wait…' : 'Open the payment page', icon: Icons.lock_rounded, onTap: busy ? null : _openPaymentPage),
+                const SizedBox(height: 8),
+                AppButton('I have paid, check again', style: BtnStyle.ghost, onTap: busy ? null : _checkPayment),
+              ]),
+            ),
+          ] else if (adding) ...[
             const SectionHeader('Card details'),
             AppCard(
               padding: const EdgeInsets.all(18),

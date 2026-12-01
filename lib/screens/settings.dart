@@ -8,6 +8,7 @@ import '../theme_controller.dart';
 import '../async_view.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../media_data.dart';
 import 'package:image_picker/image_picker.dart';
 import 'settings_extra.dart';
 import 'workspaces.dart';
@@ -255,6 +256,14 @@ class _ProfileFormState extends State<_ProfileForm> {
               if (f != null && mounted) {
                 setState(() => logoPath = f.path);
                 AppPrefs.save('business_logo', f.path);
+                // The server needs the logo too, so "Add your logo" on the Get started checklist ticks.
+                try {
+                  await repo.uploadLogo(f.path);
+                  mediaRevision.value++; // Home reloads, so "Add your logo" on the checklist ticks
+                  if (mounted) showMsg(context, 'Logo saved');
+                } catch (e) {
+                  if (mounted) showMsg(context, e.toString().replaceFirst('Exception: ', ''));
+                }
               }
             },
             child: Text(logoPath == null ? 'Change logo' : 'Pick a different logo'),

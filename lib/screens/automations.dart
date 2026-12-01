@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../async_view.dart';
 import '../models.dart';
 import '../repo.dart';
+import '../media_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -24,8 +25,16 @@ class _AutomationsBody extends StatefulWidget {
 
 class _AutomationsBodyState extends State<_AutomationsBody> {
   late final AutomationSettings s = widget.settings;
+  late final TextEditingController reply = TextEditingController(text: s.leadReplyText);
+  late Future<List<AutomationLogEntry>> log = repo.automationLog();
   bool saving = false;
   bool dirty = false;
+
+  @override
+  void dispose() {
+    reply.dispose();
+    super.dispose();
+  }
 
   static const channels = [('sms_email', 'SMS + Email'), ('sms', 'SMS only'), ('email', 'Email only'), ('whatsapp', 'WhatsApp')];
 
@@ -41,6 +50,8 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
       if (mounted) {
         setState(() => dirty = false);
         showMsg(context, 'Automations saved');
+        mediaRevision.value++; // Home reloads, so "Set your reminders" on the checklist ticks
+        setState(() => log = repo.automationLog());
       }
     } catch (_) {
       if (mounted) showMsg(context, "Couldn't save. Check your connection and try again.");
@@ -109,8 +120,93 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
             SwitchTile('Polite hours only', s.politeHours, (v) => _change(() => s.politeHours = v), subtitle: '8am to 8pm in your timezone'),
           ]),
         ),
+        const SectionHeader('Smart timing'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Expanded(child: Text('Wait before inviting after a job', style: TextStyle(fontWeight: FontWeight.w600))),
+              Text(s.sendAfterHours == 0 ? 'Straight away' : '${s.sendAfterHours} ${s.sendAfterHours == 1 ? 'hour' : 'hours'}', style: TextStyle(color: C.primary, fontWeight: FontWeight.w800)),
+            ]),
+            Slider(value: s.sendAfterHours.toDouble().clamp(0, 48), min: 0, max: 48, divisions: 48, activeColor: C.primary, onChanged: (v) => _change(() => s.sendAfterHours = v.round())),
+            const Muted('A customer is happiest right after the work, but not the second you leave. Two hours is a good start.', size: 12.5),
+          ]),
+        ),
+        const SectionHeader('Follow-ups'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchTile('Nudge people who have not recorded', s.followUpUnrecorded, (v) => _change(() => s.followUpUnrecorded = v), subtitle: '"Need a hand? It takes two minutes." Needs reminders switched on.'),
+            if (s.followUpUnrecorded) ...[
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text('Nudge after', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text('${s.followUpHours} ${s.followUpHours == 1 ? 'hour' : 'hours'}', style: TextStyle(color: C.primary, fontWeight: FontWeight.w800)),
+              ]),
+              Slider(value: s.followUpHours.toDouble().clamp(1, 72), min: 1, max: 72, divisions: 71, activeColor: C.primary, onChanged: (v) => _change(() => s.followUpHours = v.round())),
+            ],
+          ]),
+        ),
+        const SectionHeader('Protect your reputation'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchTile('Keep low ratings private', s.lowRatingPrivate, (v) => _change(() => s.lowRatingPrivate = v), subtitle: 'You are told straight away, and it is never offered for your website, social media or marketing.'),
+            if (s.lowRatingPrivate) ...[
+              const SizedBox(height: 10),
+              const Text('Keep private when the rating is', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final n in [1, 2, 3]) AppChip(n == 1 ? '1 star' : '$n stars or fewer', active: s.lowRatingMax == n, onTap: () => _change(() => s.lowRatingMax = n)),
+              ]),
+            ],
+          ]),
+        ),
+        const SectionHeader('New requests'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchTile('Reply to new requests straight away', s.leadAutoReply, (v) => _change(() => s.leadAutoReply = v), subtitle: 'Whoever asks for your work hears back in seconds, even at night.'),
+            if (s.leadAutoReply) ...[
+              const SizedBox(height: 10),
+              Field('The reply they get', controller: reply, lines: 3, onChanged: (v) => _change(() => s.leadReplyText = v)),
+            ],
+          ]),
+        ),
+        const SectionHeader('Your week'),
+        AppCard(
+          child: SwitchTile('Weekly summary', s.weeklySummary, (v) => _change(() => s.weeklySummary = v), subtitle: 'One short note a week: who was invited, who was followed up, what came back.'),
+        ),
+        const SectionHeader('Recent activity'),
+        AppCard(
+          child: FutureBuilder<List<AutomationLogEntry>>(
+            future: log,
+            builder: (context, snap) {
+              final items = snap.data;
+              if (items == null) return const Muted('Loading...', size: 13);
+              if (items.isEmpty) return const Muted('Nothing yet. When an automation does something for you, it shows here.', size: 13);
+              return Column(children: [
+                for (var i = 0; i < items.length && i < 8; i++) ...[
+                  if (i > 0) Divider(color: C.border, height: 18),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(_logIcon(items[i].kind), size: 18, color: C.primary),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(items[i].text, style: const TextStyle(fontSize: 13.5, height: 1.35))),
+                    const SizedBox(width: 8),
+                    Muted(items[i].when, size: 12),
+                  ]),
+                ],
+              ]);
+            },
+          ),
+        ),
         const SizedBox(height: 20),
         AppButton(saving ? 'Saving…' : 'Save automations', icon: saving ? null : Icons.check_rounded, onTap: (saving || !dirty) ? null : _save),
         const SizedBox(height: 80),
       ]);
 }
+
+IconData _logIcon(String kind) => switch (kind) {
+      'invite' => Icons.send_rounded,
+      'follow_up' => Icons.notifications_active_rounded,
+      'lead_reply' => Icons.reply_rounded,
+      'low_rating' => Icons.shield_rounded,
+      'weekly_summary' => Icons.insights_rounded,
+      _ => Icons.bolt_rounded,
+    };

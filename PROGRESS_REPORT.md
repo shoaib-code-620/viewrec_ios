@@ -1,0 +1,65 @@
+# ViewRec progress report
+
+Last updated: 1 December 2026. Covers the mobile app (Flutter) and our stand-in backend (`viewrec-api`).
+
+## Today, 1 December
+
+**Navbar water (Special mode)**
+- Moved the water from the page background into the bottom bar only, and fixed it tilting the wrong way.
+- Rebuilt it as a wave simulation: tilting makes the water slosh to the low end, hit the wall, splash and fall back; ripples travel along the surface and bounce off both walls.
+- Rendered and reviewed stills, then redrew it with real depth: ocean swell with sharper crests, rising bubbles, light shafts, foam on crests and at the walls, glass-wall shading.
+- Touch: tapping the bar drops a ripple, dragging stirs the water. The navbar buttons still work.
+
+**Sign-in screen**
+- Replaced the testimonial cards with the accounts a business can connect (Facebook, Instagram, YouTube, Google, LinkedIn, TikTok, Pinterest, website).
+- The icons now orbit the play button on a ring, and can be dragged and flung; they spring back and bump into each other.
+
+**Embed page**
+- No code to copy any more. New embed asks for the website host, address and login; Submit shows a lock closing, then "Sent"; each embed shows its status.
+- Backend endpoint stores the website login encrypted and never returns it.
+
+**Bug fixes**
+- Email, SMS and WhatsApp share text no longer shows "+" for spaces.
+- Fake QR code on Your pages replaced with a real QR of the video link.
+- Logo upload added to the server so the "Add your logo" checklist step ticks; Home now reloads after saving automations, a logo or an embed.
+- Trial shows as a live countdown in hours, minutes and seconds (Home and Plan and billing).
+- Keyboard no longer covers forms in pop-up sheets.
+- iPhone camera showing turned on its side: the preview is now locked to portrait and sized the same way on every phone (needs a check on a real iPhone).
+
+**Automations (lead-gen automation, first version)**
+- Wait before inviting after a job, follow-up for people who have not recorded, private low ratings, instant reply to new requests, weekly summary, and an activity log.
+- Backend runs these once a minute. Messages are recorded only; nothing is really sent yet.
+
+**Quality**
+- 51 backend tests and 426 app tests pass. Several builds installed on a phone during the day.
+
+## Against the meeting list (Viewrec items)
+
+| Item | Status |
+| --- | --- |
+| Request review link | Not started |
+| Request information (no charge for hot leads message) | Not started |
+| Badges (Verified, Trusted, Recommended, blue/green tick) | Blue-tick verification screen only |
+| Investor dashboard | Not started |
+| Lead-gen automation | Started today (first version above) |
+| Marketing services listings | Marketing email screen only |
+| Viewrec Premium locked button | Not started |
+| About 10 test accounts with sample content | Not started (2 sample accounts exist) |
+| Web download of the app | APK exists; needs hosting |
+| Search bar and public profile | Search screen exists; not yet checked against the brief |
+| Instant preview / before and after tool | Scoping only |
+
+## Plan for the week
+
+- Wed 2 Dec: 10 test accounts with content; Request Review Link flow.
+- Thu 3 Dec: Request Information flow; Premium "coming soon" button.
+- Fri 4 Dec: Badges (rules on the backend, display in the app).
+- Sat 5 Dec: search and profile polish; mark unfinished features "coming soon"; full test run; demo build.
+- After the demo: investor dashboard, marketing listings, instant preview.
+
+## Risks
+
+- The real website API is blocked until a staging site, test login and tokens exist.
+- Real email, SMS, payments and push notifications are not connected; the backend only records them.
+- iPhone builds cannot be made on this Windows PC. They need a cloud Mac (GitHub Actions or Codemagic).
+- Asking customers for hosting passwords is a security risk; a temporary limited-access user is safer.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'theme.dart';
@@ -9,9 +10,10 @@ import 'widgets.dart';
 class Entitlement {
   final String plan, status;
   final int trialDay, trialLength;
-  const Entitlement({required this.plan, required this.status, required this.trialDay, required this.trialLength});
+  final DateTime? trialEndsAt;
+  const Entitlement({required this.plan, required this.status, required this.trialDay, required this.trialLength, this.trialEndsAt});
 
-  factory Entitlement.from(BillingInfo b) => Entitlement(plan: b.plan, status: b.status, trialDay: b.trialDay, trialLength: b.trialLength);
+  factory Entitlement.from(BillingInfo b) => Entitlement(plan: b.plan, status: b.status, trialDay: b.trialDay, trialLength: b.trialLength, trialEndsAt: b.trialEndsAt);
 
   static int _tier(String plan) => switch (plan.toLowerCase().replaceAll(' ', '')) {
         'standard' => 1,
@@ -27,7 +29,7 @@ class Entitlement {
   /// Whether the account may collect, approve, invite or change settings at all.
   bool get active => status == 'trial' || status == 'active';
 
-  int get trialDaysLeft => (trialLength - trialDay).clamp(0, 999);
+  int get trialDaysLeft => trialEndsAt != null ? (trialEndsAt!.difference(DateTime.now()).inHours / 24).ceil().clamp(0, 999) : (trialLength - trialDay).clamp(0, 999);
 
   static const _needs = <String, int>{
     'contact_bundles': 2,
@@ -86,6 +88,7 @@ class EntitlementBanner extends StatelessWidget {
           if (e.status == 'active') return const SizedBox.shrink();
           final warn = !trial || e.trialDaysLeft <= 3;
           final color = warn ? C.rec : C.primary;
+          final ends = e.trialEndsAt;
           final text = trial
               ? (e.trialDaysLeft <= 0 ? 'Your trial has ended. Choose a plan to keep going.' : 'Trial: ${e.trialDaysLeft} ${e.trialDaysLeft == 1 ? 'day' : 'days'} left. You have Pro features until it ends.')
               : e.status == 'past_due'
@@ -101,7 +104,17 @@ class EntitlementBanner extends StatelessWidget {
                 child: Row(children: [
                   Icon(trial ? Icons.hourglass_bottom_rounded : Icons.warning_amber_rounded, size: 20, color: color),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text, height: 1.35))),
+                  Expanded(
+                    child: trial && ends != null
+                        ? TrialCountdown(
+                            end: ends,
+                            builder: (context, left) => Text(
+                              left <= Duration.zero ? 'Your trial has ended. Choose a plan to keep going.' : 'Your trial ends in ${formatTrialLeft(left)}. You have Pro features until then.',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text, height: 1.35),
+                            ),
+                          )
+                        : Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text, height: 1.35)),
+                  ),
                   Icon(Icons.chevron_right_rounded, size: 20, color: color),
                 ]),
               ),
@@ -109,4 +122,45 @@ class EntitlementBanner extends StatelessWidget {
           );
         },
       );
+}
+
+/// Time left as hours, minutes and seconds, for example "48 h 24 m 10 s". Hours are not turned into days, so it ticks down visibly.
+String formatTrialLeft(Duration d) {
+  final total = d.isNegative ? 0 : d.inSeconds;
+  final h = total ~/ 3600, m = (total % 3600) ~/ 60, sec = total % 60;
+  return '$h h $m m $sec s';
+}
+
+/// Rebuilds [builder] every second with the time left until [end].
+class TrialCountdown extends StatefulWidget {
+  /// The clock, replaced in tests.
+  static DateTime Function() now = DateTime.now;
+  final DateTime end;
+  final Widget Function(BuildContext context, Duration left) builder;
+  const TrialCountdown({super.key, required this.end, required this.builder});
+  @override
+  State<TrialCountdown> createState() => _TrialCountdownState();
+}
+
+class _TrialCountdownState extends State<TrialCountdown> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  late int _shown = widget.end.difference(TrialCountdown.now()).inSeconds;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((_) {
+      final left = widget.end.difference(TrialCountdown.now()).inSeconds;
+      if (left != _shown) setState(() => _shown = left);
+    })..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, widget.end.difference(TrialCountdown.now()));
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../repo.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -61,11 +63,22 @@ class _ReviewPage extends StatefulWidget {
 
 class _ReviewPageState extends State<_ReviewPage> {
   bool live = true, showRatings = true, showVideo = true;
+  String link = 'https://viewrec.com/r/demo';
+
+  @override
+  void initState() {
+    super.initState();
+    // The link and the QR code must be the same address, so both come from the business's own video link.
+    repo.overview().then((o) {
+      if (mounted && o.videoLink.isNotEmpty) setState(() => link = o.videoLink);
+    }).catchError((_) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final vids = demoVideos().where((v) => v.status == 'published').take(2).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _LinkBox('https://viewrec.com/r/demo'),
+      _LinkBox(link),
       const SizedBox(height: 14),
       AppCard(
         padding: EdgeInsets.zero,
@@ -131,20 +144,20 @@ class _ReviewPageState extends State<_ReviewPage> {
           const H2('Scan to leave a video'),
           const SizedBox(height: 16),
           Container(
-            width: 190,
-            height: 190,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-            child: GridView.count(
-              crossAxisCount: 11,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [for (var i = 0; i < 121; i++) Container(margin: const EdgeInsets.all(0.7), color: ((i * 7 + i ~/ 11 * 3) % 5 < 2) ? Colors.black : Colors.white)],
-            ),
+            child: QrImageView(data: link, size: 190, padding: EdgeInsets.zero, backgroundColor: Colors.white, errorCorrectionLevel: QrErrorCorrectLevel.M),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          Muted(link, size: 12.5, maxLines: 1, align: TextAlign.center),
+          const SizedBox(height: 10),
           const Muted('Print it for your van, invoices or counter.', size: 13),
           const SizedBox(height: 14),
-          AppButton('Download QR', icon: Icons.download_rounded, onTap: () => Navigator.pop(context)),
+          AppButton('Copy link', icon: Icons.copy_rounded, onTap: () {
+            Clipboard.setData(ClipboardData(text: link));
+            Navigator.pop(context);
+            showMsg(context, 'Link copied');
+          }),
         ]),
       );
 }

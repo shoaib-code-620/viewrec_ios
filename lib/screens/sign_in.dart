@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
 import '../repo.dart';
+import '../data.dart';
 import '../guide.dart';
 import '../shell.dart';
 import '../theme.dart';
@@ -24,7 +26,7 @@ class SignInScreen extends StatelessWidget {
 
   /// Google and Apple need the real sign-in service. With sample data they go straight in; against a server they say so.
   void _social(BuildContext context, String provider) {
-    if (usingServer) {
+    if (usingServer && !dummyLogin) {
       showMsg(context, '$provider sign-in is not connected yet. Use your email for now.');
     } else {
       _enter(context);
@@ -118,7 +120,12 @@ class _EmailFormState extends State<_EmailForm> {
       error = null;
     });
     try {
-      await repo.signIn(email.text, password.text);
+      try {
+        await repo.signIn(email.text, password.text);
+      } catch (_) {
+        // While the servers are not live the sign-in is a demo: it lets anyone in, and uses the server only if it happens to answer.
+        if (!dummyLogin) rethrow;
+      }
       if (mounted) widget.onDone();
     } catch (e) {
       if (mounted) {
@@ -195,7 +202,7 @@ class _GoogleG extends StatelessWidget {
       );
 }
 
-/// A calm scene: a play button with rings spreading from it, and testimonial cards drifting around it.
+/// A calm scene: a play button with rings spreading from it, and the accounts you can connect floating gently around it.
 class _Scene extends StatefulWidget {
   const _Scene();
   @override
@@ -205,37 +212,152 @@ class _Scene extends StatefulWidget {
 class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
 
+  static const _tile = 52.0;
+
+  /// Where each icon is pushed away from its resting place, and how fast it is moving. Dragging sets the offset; letting go springs it back.
+  final List<Offset> _off = List.filled(8, Offset.zero);
+  final List<Offset> _vel = List.filled(8, Offset.zero);
+  int? _held; // the icon under a finger
+  int? _pressed;
+  Size _box = Size.zero;
+  bool _still = false; // "reduce motion": the icons rest on the ring and do not travel
+  final Stopwatch _clock = Stopwatch()..start();
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_step);
+  }
+
   @override
   void dispose() {
+    c.removeListener(_step);
     c.dispose();
     super.dispose();
   }
 
-  static const _cards = <(double, double, double, int, Color)>[
-    // x (-1..1), y (-1..1), phase, stars, colour
-    (-0.72, -0.35, 0.0, 5, Color(0xFF3E94F5)),
-    (0.74, -0.55, 0.25, 5, Color(0xFF0FA386)),
-    (-0.62, 0.55, 0.5, 4, Color(0xFFF2A100)),
-    (0.68, 0.45, 0.75, 5, Color(0xFFFF6B5E)),
+  /// How far round the ring the icons have travelled, in radians. One full turn takes about 26 seconds.
+  double _orbit = 0;
+  static const _turnSeconds = 26.0;
+
+  /// The ring the icons ride on, around the play button.
+  double get _rx => _box.width * 0.37;
+  double get _ry => math.min(_box.height * 0.40, _box.width * 0.45);
+
+  /// Where an icon is on the ring right now: they are spaced evenly and all travel together. An icon being touched or flung is pushed away from here and springs back to it.
+  Offset _home(int i) {
+    final a = _orbit + i * math.pi * 2 / _spots.length;
+    return Offset(_box.width / 2 + math.cos(a) * _rx, _box.height / 2 + math.sin(a) * _ry);
+  }
+
+  /// One step of the physics: springs pull icons home with a little bounce, icons push each other and the play button out of the way, and the edges bounce them back.
+  void _step() {
+    final now = _clock.elapsed;
+    final dt = math.min(0.033, (now - _last).inMicroseconds / 1e6);
+    _last = now;
+    if (dt <= 0 || _box.isEmpty) return;
+    if (!_still) _orbit = (_orbit + dt * math.pi * 2 / _turnSeconds) % (math.pi * 2);
+    final centre = Offset(_box.width / 2, _box.height / 2);
+    for (var i = 0; i < _spots.length; i++) {
+      if (i == _held) continue;
+      final pos = _home(i) + _off[i];
+      var force = _off[i] * -16.0 - _vel[i] * 3.4; // a loose spring, so they overshoot and wobble before settling
+      for (var j = 0; j < _spots.length; j++) {
+        if (j == i) continue;
+        final d = pos - (_home(j) + _off[j]);
+        final dist = d.distance;
+        if (dist < 62 && dist > 0.01) force += d / dist * (62 - dist) * 55;
+      }
+      final fromCentre = pos - centre;
+      final cd = fromCentre.distance;
+      if (cd < 76 && cd > 0.01) force += fromCentre / cd * (76 - cd) * 70; // the play button is solid too
+      _vel[i] += force * dt;
+      var next = _off[i] + _vel[i] * dt;
+      // The edges of the scene bounce an icon back.
+      final p = _home(i) + next;
+      final minX = _tile / 2, maxX = _box.width - _tile / 2, minY = _tile / 2, maxY = _box.height - _tile / 2;
+      var v = _vel[i];
+      if (p.dx < minX || p.dx > maxX) {
+        next = Offset(next.dx - (p.dx - p.dx.clamp(minX, maxX)), next.dy);
+        v = Offset(-v.dx * 0.55, v.dy);
+      }
+      if (p.dy < minY || p.dy > maxY) {
+        next = Offset(next.dx, next.dy - (p.dy - p.dy.clamp(minY, maxY)));
+        v = Offset(v.dx, -v.dy * 0.55);
+      }
+      _off[i] = next;
+      _vel[i] = v;
+    }
+  }
+
+  static const _spots = <(String, double, double, double, Color)>[
+    // account, x (-1..1), y (-1..1), phase, brand colour
+    ('fb', -0.72, -0.35, 0.00, Color(0xFF1877F2)),
+    ('ig', 0.74, -0.55, 0.125, Color(0xFFE1306C)),
+    ('yt', -0.62, 0.55, 0.25, Color(0xFFFF0033)),
+    ('google', 0.68, 0.45, 0.375, Color(0xFF34A853)),
+    ('li', -0.12, -0.80, 0.5, Color(0xFF0A66C2)),
+    ('tt', 0.10, 0.82, 0.625, Color(0xFF111111)),
+    ('pin', -0.95, 0.10, 0.75, Color(0xFFE60023)),
+    ('web', 0.97, -0.05, 0.875, Color(0xFF6C5CE7)),
   ];
 
   @override
   Widget build(BuildContext context) {
     final still = reduceMotion(context);
+    _still = still;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
+      _box = Size(w, h);
       return AnimatedBuilder(
         animation: c,
         builder: (context, _) {
           final t = still ? 0.15 : c.value;
           return Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary))),
-            for (final k in _cards)
-              Positioned(
-                left: w / 2 + k.$1 * w * 0.36 - 52,
-                top: h / 2 + k.$2 * h * 0.36 - 30 + math.sin((t + k.$3) * math.pi * 2) * 9,
-                child: Transform.rotate(angle: math.sin((t + k.$3) * math.pi * 2) * 0.06, child: _MiniCard(stars: k.$4, color: k.$5)),
-              ),
+            Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary, _rx, _ry))),
+            for (var i = 0; i < _spots.length; i++)
+              Builder(builder: (context) {
+                final k = _spots[i];
+                final bob = still ? 0.0 : math.sin((t + k.$4) * math.pi * 2) * 9;
+                final held = _pressed == i;
+                return Positioned(
+                  left: _home(i).dx - _tile / 2 + _off[i].dx,
+                  top: _home(i).dy - _tile / 2 + _off[i].dy + bob,
+                  // Pick an icon up and drag it about. Let go and it springs home, bumping into the others on the way.
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanDown: (_) => setState(() => _pressed = i),
+                    onPanStart: (_) {
+                      _held = i;
+                      _vel[i] = Offset.zero;
+                      HapticFeedback.selectionClick();
+                    },
+                    onPanUpdate: (d) {
+                      _off[i] += d.delta;
+                      _vel[i] = d.delta * 60; // so a flick carries on after the finger lifts
+                    },
+                    onPanEnd: (d) {
+                      _held = null;
+                      _vel[i] = d.velocity.pixelsPerSecond * 0.6;
+                      setState(() => _pressed = null);
+                    },
+                    onPanCancel: () {
+                      _held = null;
+                      setState(() => _pressed = null);
+                    },
+                    child: AnimatedScale(
+                      scale: held ? 1.18 : 1,
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutBack,
+                      child: Transform.rotate(
+                        angle: (still ? 0 : math.sin((t + k.$4) * math.pi * 2) * 0.06) + (_vel[i].dx / 4000).clamp(-0.4, 0.4),
+                        child: _AccountBubble(icon: platforms.firstWhere((p) => p.id == k.$1).icon, color: k.$5),
+                      ),
+                    ),
+                  ),
+                );
+              }),
             Center(
               child: Transform.scale(
                 scale: 1 + math.sin(t * math.pi * 2 * 2) * 0.035,
@@ -254,39 +376,35 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   }
 }
 
-class _MiniCard extends StatelessWidget {
-  final int stars;
+/// One account you can connect, on the same soft glass tile the testimonial cards used.
+class _AccountBubble extends StatelessWidget {
+  final IconData icon;
   final Color color;
-  const _MiniCard({required this.stars, required this.color});
+  const _AccountBubble({required this.icon, required this.color});
   @override
   Widget build(BuildContext context) => Container(
-        width: 104,
-        padding: const EdgeInsets.all(10),
+        width: 52,
+        height: 52,
         decoration: BoxDecoration(
           color: C.dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: C.dark ? Colors.white.withValues(alpha: 0.16) : Colors.white),
           boxShadow: C.dark ? null : [BoxShadow(color: C.primary.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 8))],
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(radius: 8, backgroundColor: color),
-            const SizedBox(width: 6),
-            Expanded(child: Container(height: 5, decoration: BoxDecoration(color: C.muted.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(3)))),
-          ]),
-          const SizedBox(height: 8),
-          Row(children: [for (var i = 0; i < 5; i++) Icon(Icons.star_rounded, size: 13, color: i < stars ? const Color(0xFFFFC21A) : C.muted.withValues(alpha: 0.3))]),
-        ]),
+        child: Icon(icon, size: 28, color: color == const Color(0xFF111111) && C.dark ? Colors.white : color),
       );
 }
 
 class _Rings extends CustomPainter {
   final double t;
   final Color color;
-  _Rings(this.t, this.color);
+  final double rx, ry;
+  _Rings(this.t, this.color, [this.rx = 0, this.ry = 0]);
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
+    // The path the icons travel along, drawn very faintly.
+    if (rx > 0 && ry > 0) canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = color.withValues(alpha: 0.12));
     final max = math.min(size.width, size.height) * 0.5;
     for (var i = 0; i < 3; i++) {
       final p = (t * 2 + i / 3) % 1.0;
@@ -295,5 +413,5 @@ class _Rings extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rings o) => o.t != t || o.color != color;
+  bool shouldRepaint(_Rings o) => o.t != t || o.color != color || o.rx != rx || o.ry != ry;
 }
