@@ -1,6 +1,6 @@
 # ViewRec progress report
 
-Last updated: 1 December 2026. Covers the mobile app (Flutter) and our stand-in backend (`viewrec-api`).
+Last updated: 2 December 2026. Covers the mobile app (Flutter) and our stand-in backend (`viewrec-api`).
 
 ## Today, 1 December
 
@@ -51,21 +51,45 @@ Last updated: 1 December 2026. Covers the mobile app (Flutter) and our stand-in 
 
 ## Wednesday 2 December
 
-- Ten test accounts on the backend: test01 to test10 @viewrec.com (password `password`), each with its own business, four customers, three testimonials, two requests and a review request, in different verification states.
-- Request Review Link, both flows, backend (new endpoints, public link page, one link at a time per person) and app (Send a review link, Sent links list, Request review link on a profile).
-- 56 backend tests and 429 app tests pass.
+**Connected to the live website API**
+- Found the live API at `https://viewrec.com/api/v1` (no staging address exists). Checked it with a read-only script that makes GET requests only and prints field names, never values (`tools/check_live_api.ps1`).
+- Live and matching what the app reads: sign-in, `/me`, Home, customers, testimonials, leads, notifications, insights, publishing, connected accounts, automations (older settings), profile, billing, gallery, support (text) and workspaces.
+- Not on the live API (404): the Media tab and Media insights, templates, contact bundles, verification, review requests, referrals, video settings, embeds, review links, security.
+- The app now uses the live API for everything it has, and the app's sample data for the rest, exactly as before (`LiveRepo` and `LiveWebRepo`). The demo sign-in can be switched off (`DUMMY_LOGIN=false`); the live builds have it off.
+- On the live API the newer automation options are hidden and only the older settings are sent; Support sends text only.
+- Wrote `BACKEND_HANDOFF.md` (about 1,900 lines): one file for the website developer's Claude, with the missing endpoints, the field changes, request and response shapes, security notes, the reference code and the tests. It is kept out of the iOS repository on purpose.
 
-## Plan for the week
+**New screens (UI on sample data, for the boss to see)**
+- Investor Dashboard: Overview, Payments (with CSV export), Investor benefits, Data room, Deal terms; Admin preview; the payment schedule logic (15th or next business day, grace period, rate steps 10%, 12%, 15%) has 7 unit tests. Legal wording is a marked placeholder. Uploads are off so ID and tax documents are never kept on a phone.
+- LeadBeast: Overview (funnel, cost guard, needs attention), Ideal customer with Launch Lab, Leads with consent locks, Outreach with A/B tests, Inbox where AI drafts need approval, Deals board, Market, Settings. Nothing is searched or sent.
+- Both now sit inside More, Additional services, and in search.
 
-- Wed 2 Dec: 10 test accounts with content; Request Review Link flow.
-- Thu 3 Dec: Request Information flow; Premium "coming soon" button.
-- Fri 4 Dec: Badges (rules on the backend, display in the app).
-- Sat 5 Dec: search and profile polish; mark unfinished features "coming soon"; full test run; demo build.
-- After the demo: investor dashboard, marketing listings, instant preview.
+**Request Review Link (both ways) and test accounts**
+- A business sends a customer a personal link (Sent, Opened, Reviewed), and a customer asks a business for one from its profile. Backend and app, tested.
+- Ten test accounts, test01 to test10 @viewrec.com, each with its own business, customers, testimonials and requests, in different verification states (backend, needs a restart).
+
+**Navbar water, second pass**
+- A rolling wave that runs to the wall, climbs the rounded end, curls over and rolls back; the straight lines, bubbles and foam were removed for a cleaner two-wave look.
+
+**iPhone IPA pipeline**
+- The iOS workflow now builds against the live API with the demo sign-in off. Three pushes reached GitHub (`9f0919e`, `f455f96`, `2290934`). The first GitHub run failed because GitHub had no macOS machine free (their capacity, not our code).
+- The latest change (`31800a6`, moving the two screens into Additional services) is committed but not pushed yet.
+
+**Quality**
+- 56 backend tests and 445 app tests pass. Several Android builds were made and installed on a phone.
+
+## Plan for the rest of the week
+
+- Done early: investor dashboard and LeadBeast screens (UI on sample data), test accounts, review links, live API connection.
+- Thu 3 Dec: Request Information flow with the "no charge for hot leads" message; Premium "coming soon" button.
+- Fri 4 Dec: Badges (Verified, Trusted, Recommended, blue and green tick). The rules still need a decision from the owner.
+- Sat 5 Dec: search and profile polish; mark unfinished features "coming soon"; full test run; demo build and IPA.
+- After the demo: marketing listings, instant preview, and the real backend work once the website developer adds the missing endpoints from `BACKEND_HANDOFF.md`.
 
 ## Risks
 
-- The real website API is blocked until a staging site, test login and tokens exist.
+- The live API is missing embeds, review links, verification, templates, the Media tab and more (see above). Those screens run on sample data until the website backend has them. Do not save or send anything on the live screens: it reaches the website the boss reviews.
 - Real email, SMS, payments and push notifications are not connected; the backend only records them.
-- iPhone builds cannot be made on this Windows PC. They need a cloud Mac (GitHub Actions or Codemagic).
+- iPhone builds cannot be made on this Windows PC. They need a cloud Mac (GitHub Actions), and GitHub's macOS queue can be busy.
+- Investor legal wording, exact rate terms and the badge rules are not in the app yet and need the real text and decisions.
 - Asking customers for hosting passwords is a security risk; a temporary limited-access user is safer.
