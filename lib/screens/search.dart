@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data.dart';
+import 'investor.dart';
+import 'leadbeast.dart';
 import '../media_data.dart';
 import '../models.dart';
 import '../repo.dart';
@@ -67,6 +69,8 @@ final _pages = <_Page>[
   _Page('Notifications', 'Header', Icons.notifications_none_rounded, 'alerts bell', (c, s) => _push(c, NotificationsScreen(shell: s))),
   _Page('Verification', 'Additional services', Icons.verified_rounded, 'blue tick documents verified business', (c, s) => _sub(c, 'Verification', const VerificationScreen())),
   _Page('Referrals', 'Additional services', Icons.card_giftcard_rounded, 'refer earn credit friends', (c, s) => _sub(c, 'Referrals', const ReferralHubScreen())),
+  _Page('Investor dashboard', 'Additional services', Icons.account_balance_rounded, 'investor promissory note payments data room deal terms', (c, s) => _sub(c, 'Investor dashboard', const InvestorScreen())),
+  _Page('LeadBeast', 'Additional services', Icons.radar_rounded, 'lead generation outreach leads inbox deals market', (c, s) => _sub(c, 'LeadBeast', const LeadBeastScreen())),
   _Page('Business profile', 'Settings', Icons.storefront_rounded, 'name category phone email website logo about', (c, s) => _push(c, const BusinessProfileScreen())),
   _Page('Branding & invitations', 'Settings', Icons.palette_rounded, 'logo colour wording message accent', (c, s) => _push(c, const BrandingScreen())),
   _Page('Team members', 'Settings', Icons.group_rounded, 'invite teammate role remove staff', (c, s) => _sub(c, 'Team & access', const AdminScreen())),

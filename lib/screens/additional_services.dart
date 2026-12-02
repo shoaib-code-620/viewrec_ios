@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../liquid_widgets.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'investor.dart';
+import 'leadbeast.dart';
 import 'verification.dart';
 import 'referrals.dart';
 import 'settings_extra.dart';
@@ -21,6 +23,8 @@ class AdditionalServicesScreen extends StatelessWidget {
       (Icons.verified_rounded, 'Business profiles', 'We keep your Google and social profiles active', C.primary, const ManagedServicesScreen()),
       (Icons.people_alt_rounded, 'Referral credit', 'Earn credit for businesses you bring', C.rec, const SubPageShell(title: 'Referrals', child: ReferralHubScreen())),
       (Icons.call_rounded, 'Talk to our team', 'Book a setup call', C.primary, const TalkToTeamScreen()),
+      (Icons.account_balance_rounded, 'Investor dashboard', 'Your note, payments and documents', C.green, const _StandalonePage('Investor dashboard', InvestorScreen())),
+      (Icons.radar_rounded, 'LeadBeast', 'Find, reach and close new customers', C.rec, const _StandalonePage('LeadBeast', LeadBeastScreen())),
     ];
     return AppPage(children: [
       const Muted('Extras that grow with you. Add what you need, when you need it.'),
@@ -47,6 +51,26 @@ class AdditionalServicesScreen extends StatelessWidget {
       const SizedBox(height: 80),
     ]);
   }
+}
+
+/// A screen on its own page with a back button, for when it is opened from this list.
+class _StandalonePage extends StatelessWidget {
+  final String title;
+  final Widget child;
+  const _StandalonePage(this.title, this.child);
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Stack(children: [
+          const Positioned.fill(child: LiquidBackdrop()),
+          SafeArea(
+            bottom: false,
+            child: Column(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: BackHeader(title)),
+              Expanded(child: child),
+            ]),
+          ),
+        ]),
+      );
 }
 
 /// The verification screen on its own page, for when it is opened from this list.

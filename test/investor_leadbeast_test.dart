@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:viewrec/screens/additional_services.dart';
 import 'package:viewrec/screens/investor.dart';
 import 'package:viewrec/screens/leadbeast.dart';
 import 'package:viewrec/theme.dart';
@@ -123,6 +124,24 @@ void main() {
     expect(find.text('Connectors'), findsOneWidget);
     expect(find.text('Policy'), findsOneWidget);
     expect(find.text('Approve every AI reply before it is sent'), findsOneWidget);
+    await _close(t);
+  });
+
+  testWidgets('both are inside Additional services, and each opens', (t) async {
+    await _open(t, const AdditionalServicesScreen());
+    expect(find.text('Investor dashboard'), findsOneWidget);
+    expect(find.text('LeadBeast'), findsOneWidget);
+    await t.ensureVisible(find.text('Investor dashboard'));
+    await t.tap(find.text('Investor dashboard'));
+    await _settle(t);
+    expect(find.textContaining('Sample data'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await _settle(t);
+    await t.ensureVisible(find.text('LeadBeast'));
+    await t.tap(find.text('LeadBeast'));
+    await _settle(t);
+    expect(find.textContaining('Nothing is searched, sent or called'), findsOneWidget);
     await _close(t);
   });
 }
