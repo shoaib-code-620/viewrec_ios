@@ -40,8 +40,8 @@ Last updated: 1 December 2026. Covers the mobile app (Flutter) and our stand-in 
 | Request review link | Built 2 Dec, both ways: the business sends a customer a personal link (Review requests > Send a review link, with Sent, Opened, Reviewed status), and a customer asks a business for one from its profile (Request review link button). Backend and app done; tested. |
 | Request information (no charge for hot leads message) | Not started |
 | Badges (Verified, Trusted, Recommended, blue/green tick) | Blue-tick verification screen only |
-| Investor dashboard | Not started |
-| Lead-gen automation | Started today (first version above) |
+| Investor dashboard | UI built 2 Dec on sample data (Overview, Payments, Investor benefits, Data room, Deal terms; Admin preview; payment schedule logic with unit tests). Legal wording is a marked placeholder until the website text is supplied. Uploads are off. |
+| Lead-gen automation | First version (automations) plus the LeadBeast UI built 2 Dec on sample data (Overview, Ideal customer, Leads, Outreach, Inbox, Deals, Market, Settings). Nothing is searched or sent. |
 | Marketing services listings | Marketing email screen only |
 | Viewrec Premium locked button | Not started |
 | About 10 test accounts with sample content | Done on the backend 2 Dec: test01 to test10 @viewrec.com, each with its own business, customers, testimonials and requests, in different verification states. Needs a backend restart to appear. |

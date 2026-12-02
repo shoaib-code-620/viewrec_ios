@@ -44,6 +44,8 @@ import 'screens/video_settings.dart';
 import 'screens/support_chat.dart';
 import 'screens/security.dart';
 import 'screens/marketing_email.dart';
+import 'screens/investor.dart';
+import 'screens/leadbeast.dart';
 import 'screens/workspaces.dart';
 import 'repo.dart';
 
@@ -156,6 +158,8 @@ class ShellState extends State<Shell> {
     Section('Security', 'Two-step sign-in and devices', Icons.shield_outlined, Icons.shield_rounded, const Color(0xFFE4513F), (s) => const SecurityScreen()),
     Section('Marketing email', 'Write to your customers', Icons.campaign_outlined, Icons.campaign_rounded, const Color(0xFFFFC21A), (s) => const MarketingEmailScreen()),
     Section('Workspaces', 'Switch between businesses', Icons.swap_horizontal_circle_outlined, Icons.swap_horizontal_circle_rounded, const Color(0xFF3E94F5), (s) => const WorkspacesScreen()),
+    Section('Investor dashboard', 'Your note, payments and documents', Icons.account_balance_outlined, Icons.account_balance_rounded, const Color(0xFF0FA386), (s) => const InvestorScreen()),
+    Section('LeadBeast', 'Find, reach and close new customers', Icons.radar_outlined, Icons.radar_rounded, const Color(0xFFE4513F), (s) => const LeadBeastScreen()),
   ];
 
   void goTo(int i) {
@@ -593,7 +597,7 @@ class _MoreGridState extends State<_MoreGrid> {
   // Groups, Calendar, Email a group and Embeds live inside Business Phonebook and Publishing, as on the website.
   static const _defaults = <(String, String, List<int>)>[
     ('menu', 'Menu', [2, 15, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11]),
-    ('extras', 'Only in the app', [18, 20, 22, 24]),
+    ('extras', 'Only in the app', [18, 20, 22, 24, 28, 29]),
   ];
   late final Map<String, List<int>> orders = {for (final g in _defaults) g.$1: List.of(g.$3)};
 
