@@ -120,6 +120,7 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
             SwitchTile('Polite hours only', s.politeHours, (v) => _change(() => s.politeHours = v), subtitle: '8am to 8pm in your timezone'),
           ]),
         ),
+        if (s.supportsExtras) ...[
         const SectionHeader('Smart timing'),
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -196,6 +197,7 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
             },
           ),
         ),
+        ],
         const SizedBox(height: 20),
         AppButton(saving ? 'Saving…' : 'Save automations', icon: saving ? null : Icons.check_rounded, onTap: (saving || !dirty) ? null : _save),
         const SizedBox(height: 80),

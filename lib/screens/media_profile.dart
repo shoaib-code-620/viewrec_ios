@@ -5,6 +5,7 @@ import '../media_data.dart';
 import '../motion.dart';
 import '../repo.dart';
 import '../theme.dart';
+import '../web_data.dart';
 import '../widgets.dart';
 import 'media_explore.dart';
 import 'media_insights.dart';
@@ -175,6 +176,46 @@ class _ProfileBodyState extends State<_ProfileBody> {
         if (mounted) setState(() => savedPosts = all.where((r) => r.saved).toList());
       }).catchError((_) {});
     }
+  }
+
+  /// A customer asking this business for a link to leave a review. It lands in the business's Review requests.
+  void _requestReviewLink() {
+    final name = TextEditingController(), contact = TextEditingController(), message = TextEditingController();
+    var busy = false;
+    String? error;
+    showSheet(
+      context,
+      StatefulBuilder(
+        builder: (ctx, set) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const H2('Request a review link'),
+          const SizedBox(height: 6),
+          Muted('Used ${p.name}? Ask them for a link and they will send you one.', size: 13),
+          const SizedBox(height: 14),
+          Field('Your name', controller: name, hint: 'Maya Brooks'),
+          Field('Phone or email', controller: contact, hint: 'maya@example.com', keyboard: TextInputType.emailAddress),
+          Field('A note (optional)', controller: message, hint: 'I had my boiler serviced in March', lines: 2),
+          if (error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: TextStyle(color: C.rec, fontSize: 13))),
+          AppButton(busy ? 'Sending...' : 'Send request', icon: Icons.send_rounded, loading: busy, onTap: busy
+              ? null
+              : () async {
+                  set(() {
+                    busy = true;
+                    error = null;
+                  });
+                  try {
+                    await webRepo.requestReviewLink(p.handle, name: name.text.trim(), contact: contact.text.trim(), message: message.text.trim());
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) showSuccess(context, 'Sent. ${p.name} will get back to you.');
+                  } catch (e) {
+                    set(() {
+                      busy = false;
+                      error = e.toString().replaceFirst('Exception: ', '');
+                    });
+                  }
+                }),
+        ]),
+      ),
+    );
   }
 
   Future<void> _follow() async {
@@ -467,7 +508,11 @@ class _ProfileBodyState extends State<_ProfileBody> {
               AppButton('Insights', icon: Icons.insights_rounded, style: BtnStyle.ghost, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MediaInsightsScreen()))),
             ]
             else
-              AppButton(p.following ? 'Following' : 'Follow', icon: p.following ? Icons.check_rounded : Icons.person_add_alt_1_rounded, style: p.following ? BtnStyle.ghost : BtnStyle.primary, loading: busy, onTap: _follow),
+              Column(children: [
+                AppButton(p.following ? 'Following' : 'Follow', icon: p.following ? Icons.check_rounded : Icons.person_add_alt_1_rounded, style: p.following ? BtnStyle.ghost : BtnStyle.primary, loading: busy, onTap: _follow),
+                const SizedBox(height: 10),
+                AppButton('Request review link', icon: Icons.rate_review_rounded, style: BtnStyle.ghost, onTap: _requestReviewLink),
+              ]),
             if (p.highlights.isNotEmpty) ...[
               const SectionHeader('Highlights'),
               _highlights(),

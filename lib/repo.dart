@@ -134,8 +134,12 @@ const _mobileApiUrl = String.fromEnvironment('MOBILE_API_URL');
 /// WEBSITE_URL: the website's own customer endpoints (the recording and the written review), used exactly as they are today.
 const _websiteUrl = String.fromEnvironment('WEBSITE_URL');
 
+/// ALL_FROM_API: every feature is read from the API. Without it, features the live website API does not have yet (the Media tab, the logo upload,
+/// the newer automation options) run on the app's sample data, exactly as before, while the rest uses the live API.
+const _allFromApi = bool.fromEnvironment('ALL_FROM_API');
+
 final Repo repo = !usingMock
-    ? ApiRepo(_apiUrl)
+    ? (_allFromApi ? ApiRepo(_apiUrl) : LiveRepo(ApiRepo(_apiUrl, legacyAutomations: true)))
     : (_mobileApiUrl.isEmpty && _websiteUrl.isEmpty
         ? MockRepo()
         : HybridRepo(_mobileApiUrl.isEmpty ? MockRepo() : ApiRepo(_mobileApiUrl), website: _websiteUrl.isEmpty ? null : WebsiteApi(_websiteUrl)));
@@ -796,7 +800,9 @@ class ApiAuth {
 
 class ApiRepo implements Repo {
   final String base;
-  ApiRepo(this.base);
+  /// The live website API only knows the older automation settings, so only those are sent.
+  final bool legacyAutomations;
+  ApiRepo(this.base, {this.legacyAutomations = false});
 
   /// One id for each action. The server answers a repeated request with the same key once, so a retry never sends a message twice.
   static String newKey() {
@@ -1156,7 +1162,14 @@ class ApiRepo implements Repo {
   Future<AutomationSettings> automations() async => AutomationSettings.fromJson(await _get('/api/v1/automations'));
 
   @override
-  Future<void> saveAutomations(AutomationSettings s) => _send('PUT', '/api/v1/automations', s.toJson());
+  Future<void> saveAutomations(AutomationSettings s) {
+    final j = s.toJson();
+    if (legacyAutomations) {
+      const old = ['requestAfterJob', 'autoInvite', 'thankYou', 'reminders', 'autoPublish', 'politeHours', 'reminderCount', 'gapDays', 'channel'];
+      j.removeWhere((k, _) => !old.contains(k));
+    }
+    return _send('PUT', '/api/v1/automations', j);
+  }
 
   @override
   Future<List<AutomationLogEntry>> automationLog() async {
@@ -1342,4 +1355,119 @@ class HybridRepo extends MockRepo {
   @override
   Future<void> createContent({required String kind, required XFile file, required bool isVideo, String caption = '', String duration = '0:00', EditSpec? edits, void Function(double)? onProgress}) =>
       api.createContent(kind: kind, file: file, isVideo: isVideo, caption: caption, duration: duration, edits: edits, onProgress: onProgress);
+}
+
+// ===========================================================================
+// Live: the website API for what it has, sample data for what it does not
+// ===========================================================================
+
+/// Used when the app is connected to the live website API. Everything the API has (sign-in, Home, customers, testimonials, leads, notifications,
+/// insights, publishing, connected accounts, plan and billing, automations, profile and the customer recording) comes from the API.
+/// The mobile-only features it does not have yet (the Media tab and Media insights, the logo upload, the automations activity log) run on sample data.
+class LiveRepo extends MockRepo {
+  final ApiRepo api;
+  LiveRepo(this.api);
+
+  @override
+  bool get hostedPayment => api.hostedPayment;
+  @override
+  Future<void> signIn(String email, String password) => api.signIn(email, password);
+  @override
+  Future<void> signOut() => api.signOut();
+  @override
+  Future<void> beginRecording(String inviteToken) => api.beginRecording(inviteToken);
+  @override
+  Future<OverviewStats> overview() => api.overview();
+
+  @override
+  Future<List<Customer>> customers() => api.customers();
+  @override
+  Future<Customer> addCustomer({required String name, required String job, String? contact}) => api.addCustomer(name: name, job: job, contact: contact);
+  @override
+  Future<void> setCustomerStatus(String id, String status) => api.setCustomerStatus(id, status);
+  @override
+  Future<int> remindCustomer(String id) => api.remindCustomer(id);
+  @override
+  Future<void> updateCustomer(String id, {String? name, String? job, String? contact}) => api.updateCustomer(id, name: name, job: job, contact: contact);
+  @override
+  Future<void> deleteCustomer(String id) => api.deleteCustomer(id);
+
+  @override
+  Future<List<Video>> videos() => api.videos();
+  @override
+  Future<void> updateVideo(String id, {String? status, List<String>? platforms, String? transcript}) => api.updateVideo(id, status: status, platforms: platforms, transcript: transcript);
+
+  @override
+  Future<List<Lead>> leads() => api.leads();
+  @override
+  Future<void> setLeadStatus(String id, String status) => api.setLeadStatus(id, status);
+  @override
+  Future<List<ThreadMessage>> leadMessages(String leadId) => api.leadMessages(leadId);
+  @override
+  Future<ThreadMessage> sendLeadMessage(String leadId, String text) => api.sendLeadMessage(leadId, text);
+  @override
+  Future<ThreadMessage> sendLeadAttachment(String leadId, {required String kind, required String path, required String name, int size = 0, int durationMs = 0, void Function(double)? onProgress}) =>
+      api.sendLeadAttachment(leadId, kind: kind, path: path, name: name, size: size, durationMs: durationMs, onProgress: onProgress);
+  @override
+  Future<ThreadMessage> editLeadMessage(String leadId, String messageId, String text) => api.editLeadMessage(leadId, messageId, text);
+  @override
+  Future<void> reactLeadMessage(String leadId, String messageId, String? emoji) => api.reactLeadMessage(leadId, messageId, emoji);
+  @override
+  Future<void> deleteLeadMessage(String leadId, String messageId) => api.deleteLeadMessage(leadId, messageId);
+  @override
+  Future<ThreadMessage> logLeadCall(String leadId) => api.logLeadCall(leadId);
+
+  @override
+  Future<PostsData> posts() => api.posts();
+  @override
+  Future<InsightsData> insights() => api.insights();
+  @override
+  Future<Map<String, String>> accounts() => api.accounts();
+  @override
+  Future<void> connectAccount(String platformId) => api.connectAccount(platformId);
+  @override
+  Future<void> disconnectAccount(String platformId) => api.disconnectAccount(platformId);
+
+  @override
+  Future<List<AppNotification>> notifications() => api.notifications();
+  @override
+  Future<void> markNotificationRead(String id) => api.markNotificationRead(id);
+  @override
+  Future<void> markAllNotificationsRead() => api.markAllNotificationsRead();
+
+  @override
+  Future<BillingInfo> billing() => api.billing();
+  @override
+  Future<void> changePlan(String planId) => api.changePlan(planId);
+  @override
+  Future<void> stopSubscription() => api.stopSubscription();
+  @override
+  Future<void> resumeSubscription() => api.resumeSubscription();
+  @override
+  Future<String?> startCardSetup() => api.startCardSetup();
+  @override
+  Future<void> removeCard() => api.removeCard();
+  @override
+  Future<void> saveCard({required String number, required String name, required String expiry, required String cvc}) => api.saveCard(number: number, name: name, expiry: expiry, cvc: cvc);
+
+  /// The live API only has the older automation settings, so the newer options and the activity log are hidden.
+  @override
+  Future<AutomationSettings> automations() async => (await api.automations())..supportsExtras = false;
+  @override
+  Future<void> saveAutomations(AutomationSettings s) => api.saveAutomations(s);
+
+  @override
+  Future<BusinessProfile> profile() => api.profile();
+  @override
+  Future<void> saveProfile(BusinessProfile p) => api.saveProfile(p);
+
+  @override
+  Future<void> uploadVideo(XFile file, {String clientName = '', Set<String> uses = const {}, required String inviteToken, required String duration, required String agreedAt, int rating = 5, String? avatar, void Function(double)? onProgress}) =>
+      api.uploadVideo(file, clientName: clientName, uses: uses, inviteToken: inviteToken, duration: duration, agreedAt: agreedAt, rating: rating, avatar: avatar, onProgress: onProgress);
+  @override
+  Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) =>
+      api.submitWrittenTestimonial(clientName: clientName, uses: uses, inviteToken: inviteToken, rating: rating, text: text, agreedAt: agreedAt);
+
+  // Not on the live API yet, so these stay on the sample data from MockRepo: mediaInsights, stories, markStorySeen, reels, setFollow, publicProfile,
+  // followersOf, followingOf, report, setBlock, blockedAccounts, setLike, setSave, comments, addComment, createContent, automationLog and uploadLogo.
 }

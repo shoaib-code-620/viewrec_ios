@@ -759,6 +759,22 @@ Uri shareUri(String channel, String text) {
   };
 }
 
+/// Opens the phone's messages, email or WhatsApp with a customer's personal review link already written in, or copies it when that app is not there.
+Future<void> shareReviewLink(BuildContext context, String channel, {required String name, required String link}) async {
+  final first = name.trim().split(' ').first;
+  final text = 'Hi $first, would you leave us a quick review? It only takes a minute: $link';
+  var ok = false;
+  try {
+    ok = await launchUrl(shareUri(channel, text), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false;
+  }
+  if (!ok) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) showMsg(context, 'No app opened, so the message is copied. Paste it where you want.');
+  }
+}
+
 /// "Get video link" sheet: copy / SMS / email / WhatsApp / preview / custom invitation.
 /// Opens the phone's own messages, email or WhatsApp with the video link already written in, or copies the link when that app is not there.
 Future<void> shareVideoLink(BuildContext context, String channel, {String link = 'https://viewrec.com/r/demo'}) async {

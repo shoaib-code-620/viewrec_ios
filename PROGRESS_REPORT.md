@@ -37,17 +37,23 @@ Last updated: 1 December 2026. Covers the mobile app (Flutter) and our stand-in 
 
 | Item | Status |
 | --- | --- |
-| Request review link | Not started |
+| Request review link | Built 2 Dec, both ways: the business sends a customer a personal link (Review requests > Send a review link, with Sent, Opened, Reviewed status), and a customer asks a business for one from its profile (Request review link button). Backend and app done; tested. |
 | Request information (no charge for hot leads message) | Not started |
 | Badges (Verified, Trusted, Recommended, blue/green tick) | Blue-tick verification screen only |
 | Investor dashboard | Not started |
 | Lead-gen automation | Started today (first version above) |
 | Marketing services listings | Marketing email screen only |
 | Viewrec Premium locked button | Not started |
-| About 10 test accounts with sample content | Not started (2 sample accounts exist) |
+| About 10 test accounts with sample content | Done on the backend 2 Dec: test01 to test10 @viewrec.com, each with its own business, customers, testimonials and requests, in different verification states. Needs a backend restart to appear. |
 | Web download of the app | APK exists; needs hosting |
 | Search bar and public profile | Search screen exists; not yet checked against the brief |
 | Instant preview / before and after tool | Scoping only |
+
+## Wednesday 2 December
+
+- Ten test accounts on the backend: test01 to test10 @viewrec.com (password `password`), each with its own business, four customers, three testimonials, two requests and a review request, in different verification states.
+- Request Review Link, both flows, backend (new endpoints, public link page, one link at a time per person) and app (Send a review link, Sent links list, Request review link on a profile).
+- 56 backend tests and 429 app tests pass.
 
 ## Plan for the week
 

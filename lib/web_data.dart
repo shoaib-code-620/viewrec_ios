@@ -168,6 +168,21 @@ class Verification {
       );
 }
 
+/// A personal review link the business sent to a customer. [status] is sent, opened (the customer looked at it) or reviewed.
+class ReviewLink {
+  final String id, name, contact, link, when;
+  final String status;
+  const ReviewLink({required this.id, required this.name, required this.contact, required this.link, required this.when, this.status = 'sent'});
+  factory ReviewLink.fromJson(Map<String, dynamic> j) => ReviewLink(
+        id: '${j['id']}',
+        name: j['name'] ?? '',
+        contact: j['contact'] ?? '',
+        link: j['link'] ?? '',
+        when: j['when'] ?? '',
+        status: j['status'] ?? 'sent',
+      );
+}
+
 class ReviewAccessRequest {
   final String id, name, email, message, when;
   String status; // pending | approved | declined
@@ -289,6 +304,15 @@ abstract class WebRepo {
 
   Future<List<ReviewAccessRequest>> reviewRequests();
   Future<void> decideReviewRequest(String id, {required bool approve});
+
+  /// Review links the business has sent to customers, newest first.
+  Future<List<ReviewLink>> reviewLinks();
+
+  /// Creates a customer's personal review link. Throws if that person already has one waiting.
+  Future<ReviewLink> createReviewLink({required String name, required String contact});
+
+  /// A customer asking [handle]'s business for a review link, from its public profile. It lands in that business's Review requests.
+  Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''});
 
   Future<ReferralInfo> referrals();
 
@@ -576,6 +600,26 @@ class MockWebRepo implements WebRepo {
   ];
   @override
   Future<List<ReviewAccessRequest>> reviewRequests() => _w(List.of(_access));
+
+  final _links = <ReviewLink>[
+    const ReviewLink(id: 'rl1', name: 'Hannah Cole', contact: 'hannah@example.com', link: 'https://viewrec.com/review/demo-hannah', when: '3 days ago', status: 'reviewed'),
+    const ReviewLink(id: 'rl2', name: 'Omar Haddad', contact: '+44 7700 900123', link: 'https://viewrec.com/review/demo-omar', when: 'Yesterday', status: 'opened'),
+  ];
+
+  @override
+  Future<List<ReviewLink>> reviewLinks() => _w(List.of(_links));
+
+  @override
+  Future<ReviewLink> createReviewLink({required String name, required String contact}) async {
+    final waiting = _links.where((l) => l.contact == contact && l.status != 'reviewed');
+    if (waiting.isNotEmpty) throw Exception('${waiting.first.name} already has a link waiting for a review');
+    final l = ReviewLink(id: 'rl${_links.length + 1}', name: name, contact: contact, link: 'https://viewrec.com/review/${name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-')}', when: 'just now');
+    _links.insert(0, l);
+    return _w(l);
+  }
+
+  @override
+  Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''}) => _w(null);
   @override
   Future<void> decideReviewRequest(String id, {required bool approve}) async {
     _access.firstWhere((r) => r.id == id).status = approve ? 'approved' : 'declined';
@@ -895,6 +939,17 @@ class ApiWebRepo implements WebRepo {
 
   @override
   Future<List<ReviewAccessRequest>> reviewRequests() async => _list(await _call('GET', '/api/v1/review-requests'), ReviewAccessRequest.fromJson);
+
+  @override
+  Future<List<ReviewLink>> reviewLinks() async => _list(await _call('GET', '/api/v1/review-links'), ReviewLink.fromJson);
+
+  @override
+  Future<ReviewLink> createReviewLink({required String name, required String contact}) async =>
+      ReviewLink.fromJson(await _call('POST', '/api/v1/review-links', {'name': name, 'contact': contact}));
+
+  @override
+  Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''}) =>
+      _call('POST', '/api/v1/public/businesses/${Uri.encodeComponent(handle.replaceFirst('@', ''))}/review-link-request', {'name': name, 'contact': contact, 'message': message});
   @override
   Future<void> decideReviewRequest(String id, {required bool approve}) => _call('POST', '/api/v1/review-requests/$id/${approve ? 'approve' : 'decline'}');
 
@@ -974,4 +1029,46 @@ class ApiWebRepo implements WebRepo {
 /// The website tools (groups, calendar, templates, gallery, embeds, team, support and so on) stay sample data until the server has them.
 /// Build with `--dart-define=WEB_TOOLS_API=true` once it does.
 const _webToolsApi = bool.fromEnvironment('WEB_TOOLS_API');
-final WebRepo webRepo = (usingMock || !_webToolsApi) ? MockWebRepo() : ApiWebRepo(apiBaseUrl);
+final WebRepo webRepo = usingMock ? MockWebRepo() : (_webToolsApi ? ApiWebRepo(apiBaseUrl) : LiveWebRepo(ApiWebRepo(apiBaseUrl)));
+
+/// Used when the app is connected to the live website API. The website tools the API has (the gallery, support chat as text, and workspaces) use the API.
+/// All the others (templates, contact bundles, calendar, verification, review requests and links, referrals, video settings, embeds, security, team,
+/// publishing destinations, AI helpers and marketing email) are not on it yet, so they run on the sample data, as before.
+class LiveWebRepo extends MockWebRepo {
+  final ApiWebRepo api;
+  LiveWebRepo(this.api);
+
+  @override
+  Future<List<GalleryFolder>> galleryFolders() => api.galleryFolders();
+  @override
+  Future<List<GalleryItem>> galleryItems() => api.galleryItems();
+  @override
+  Future<GalleryItem> addGalleryItem({required String name, required String kind, required int bytes, required String path, String? folderId}) =>
+      api.addGalleryItem(name: name, kind: kind, bytes: bytes, path: path, folderId: folderId);
+  @override
+  Future<void> deleteGalleryItem(String id) => api.deleteGalleryItem(id);
+  @override
+  Future<void> moveGalleryItem(String id, String? folderId) => api.moveGalleryItem(id, folderId);
+  @override
+  Future<GalleryFolder> createGalleryFolder(String name) => api.createGalleryFolder(name);
+
+  @override
+  Future<List<ThreadMessage>> supportThread() => api.supportThread();
+  @override
+  Future<ThreadMessage> sendSupportMessage(String text) => api.sendSupportMessage(text);
+  // The live API's support chat is text only for now.
+  @override
+  Future<ThreadMessage> sendSupportAttachment({required String kind, required String path, required String name, int size = 0, int durationMs = 0, void Function(double)? onProgress}) =>
+      throw Exception('Sending files in Support is coming soon. You can send text for now.');
+  @override
+  Future<ThreadMessage> editSupportMessage(String messageId, String text) => throw Exception('Editing Support messages is coming soon.');
+  @override
+  Future<void> reactSupportMessage(String messageId, String? emoji) => throw Exception('Reactions in Support are coming soon.');
+  @override
+  Future<void> deleteSupportMessage(String messageId) => throw Exception('Deleting Support messages is coming soon.');
+
+  @override
+  Future<List<Workspace>> workspaces() => api.workspaces();
+  @override
+  Future<void> switchWorkspace(String id) => api.switchWorkspace(id);
+}

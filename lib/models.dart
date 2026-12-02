@@ -193,6 +193,8 @@ class AutomationSettings {
   String leadReplyText;
   /// One short summary a week.
   bool weeklySummary;
+  /// False when the server only knows the older settings. The screen then hides the newer options and the activity log.
+  bool supportsExtras = true;
   AutomationSettings({
     this.requestAfterJob = true,
     this.autoInvite = true,
