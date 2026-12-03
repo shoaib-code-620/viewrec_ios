@@ -137,6 +137,7 @@ const platforms = [
   Platform('tt', 'TikTok', Icons.music_note_rounded),
   Platform('li', 'LinkedIn', Icons.work_outline_rounded),
   Platform('pin', 'Pinterest', Icons.push_pin_rounded),
+  Platform('threads', 'Threads', Icons.alternate_email_rounded),
 ];
 
 class Plan {

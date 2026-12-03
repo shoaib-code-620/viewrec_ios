@@ -314,6 +314,9 @@ abstract class WebRepo {
   /// A customer asking [handle]'s business for a review link, from its public profile. It lands in that business's Review requests.
   Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''});
 
+  /// A customer asking [handle]'s business for information (a quote, a booking, a question). It arrives as a hot lead, which the business is not charged for.
+  Future<void> requestInformation(String handle, {required String name, required String contact, required String topic, String message = ''});
+
   Future<ReferralInfo> referrals();
 
   Future<VideoSettings> videoSettings();
@@ -620,6 +623,9 @@ class MockWebRepo implements WebRepo {
 
   @override
   Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''}) => _w(null);
+
+  @override
+  Future<void> requestInformation(String handle, {required String name, required String contact, required String topic, String message = ''}) => _w(null);
   @override
   Future<void> decideReviewRequest(String id, {required bool approve}) async {
     _access.firstWhere((r) => r.id == id).status = approve ? 'approved' : 'declined';
@@ -950,6 +956,10 @@ class ApiWebRepo implements WebRepo {
   @override
   Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''}) =>
       _call('POST', '/api/v1/public/businesses/${Uri.encodeComponent(handle.replaceFirst('@', ''))}/review-link-request', {'name': name, 'contact': contact, 'message': message});
+
+  @override
+  Future<void> requestInformation(String handle, {required String name, required String contact, required String topic, String message = ''}) =>
+      _call('POST', '/api/v1/public/businesses/${Uri.encodeComponent(handle.replaceFirst('@', ''))}/information-request', {'name': name, 'contact': contact, 'topic': topic, 'message': message});
   @override
   Future<void> decideReviewRequest(String id, {required bool approve}) => _call('POST', '/api/v1/review-requests/$id/${approve ? 'approve' : 'decline'}');
 

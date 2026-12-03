@@ -148,6 +148,8 @@ class _LeadsBodyState extends State<_LeadsBody> {
       onRefresh: widget.refresh,
       child: AppPage(children: [
         const Muted('Requests from your directory listing, review page and website. Reply fast to win the job. Hold a request and drag it to a status at the top to move it.'),
+        const SizedBox(height: 12),
+        const InfoBanner('Hot leads are free. When someone asks you for information directly, you are not charged for that lead.', icon: Icons.local_fire_department_rounded),
         const SizedBox(height: 14),
         // One count for every status, so moving a request to any of them shows at once. Tap one to filter.
         Row(children: [
@@ -191,7 +193,16 @@ class _LeadsBodyState extends State<_LeadsBody> {
                 const SizedBox(height: 10),
                 Text(l.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.muted, fontSize: 14, height: 1.4)),
                 const SizedBox(height: 8),
-                Row(children: [Icon(Icons.north_east_rounded, size: 13, color: C.primary), const SizedBox(width: 4), Text('via ${l.source}', style: TextStyle(fontSize: 12, color: C.primary))]),
+                Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.north_east_rounded, size: 13, color: C.primary), const SizedBox(width: 4), Text('via ${l.source}', style: TextStyle(fontSize: 12, color: C.primary))]),
+                  if (l.source == 'Request information') ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: C.rec.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(999)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.local_fire_department_rounded, size: 12, color: C.rec), const SizedBox(width: 3), Text('Hot lead · no charge', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.rec))]),
+                    ),
+                  ],
+                ]),
               ]),
             ),
             ),

@@ -178,6 +178,51 @@ class _ProfileBodyState extends State<_ProfileBody> {
     }
   }
 
+  /// A customer asking this business for information (a quote, a booking or a question). It reaches the business as a hot lead.
+  void _requestInformation() {
+    final name = TextEditingController(), contact = TextEditingController(), message = TextEditingController();
+    var topic = 'A quote';
+    var busy = false;
+    String? error;
+    showSheet(
+      context,
+      StatefulBuilder(
+        builder: (ctx, set) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const H2('Request information'),
+          const SizedBox(height: 6),
+          Muted('Ask ${p.name} for the details you need. They will reply to you directly.', size: 13),
+          const SizedBox(height: 12),
+          const Text('What do you need?', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final t in ['A quote', 'A booking', 'Opening hours', 'Something else']) AppChip(t, active: topic == t, onTap: () => set(() => topic = t))]),
+          const SizedBox(height: 14),
+          Field('Your name', controller: name, hint: 'Maya Brooks'),
+          Field('Phone or email', controller: contact, hint: 'maya@example.com', keyboard: TextInputType.emailAddress),
+          Field('Your message', controller: message, hint: 'What would you like to know?', lines: 3),
+          if (error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: TextStyle(color: C.rec, fontSize: 13))),
+          AppButton(busy ? 'Sending...' : 'Send request', icon: Icons.send_rounded, loading: busy, onTap: busy
+              ? null
+              : () async {
+                  set(() {
+                    busy = true;
+                    error = null;
+                  });
+                  try {
+                    await webRepo.requestInformation(p.handle, name: name.text.trim(), contact: contact.text.trim(), topic: topic, message: message.text.trim());
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) showSuccess(context, 'Sent. ${p.name} will reply to you.');
+                  } catch (e) {
+                    set(() {
+                      busy = false;
+                      error = e.toString().replaceFirst('Exception: ', '');
+                    });
+                  }
+                }),
+        ]),
+      ),
+    );
+  }
+
   /// A customer asking this business for a link to leave a review. It lands in the business's Review requests.
   void _requestReviewLink() {
     final name = TextEditingController(), contact = TextEditingController(), message = TextEditingController();
@@ -510,6 +555,8 @@ class _ProfileBodyState extends State<_ProfileBody> {
             else
               Column(children: [
                 AppButton(p.following ? 'Following' : 'Follow', icon: p.following ? Icons.check_rounded : Icons.person_add_alt_1_rounded, style: p.following ? BtnStyle.ghost : BtnStyle.primary, loading: busy, onTap: _follow),
+                const SizedBox(height: 10),
+                AppButton('Request information', icon: Icons.help_outline_rounded, style: BtnStyle.ghost, onTap: _requestInformation),
                 const SizedBox(height: 10),
                 AppButton('Request review link', icon: Icons.rate_review_rounded, style: BtnStyle.ghost, onTap: _requestReviewLink),
               ]),

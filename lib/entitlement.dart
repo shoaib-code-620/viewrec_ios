@@ -11,9 +11,11 @@ class Entitlement {
   final String plan, status;
   final int trialDay, trialLength;
   final DateTime? trialEndsAt;
-  const Entitlement({required this.plan, required this.status, required this.trialDay, required this.trialLength, this.trialEndsAt});
+  /// Whether the account may collect testimonials now. Features unlock from this, not from the status.
+  final bool canCollect;
+  const Entitlement({required this.plan, required this.status, required this.trialDay, required this.trialLength, this.trialEndsAt, this.canCollect = true});
 
-  factory Entitlement.from(BillingInfo b) => Entitlement(plan: b.plan, status: b.status, trialDay: b.trialDay, trialLength: b.trialLength, trialEndsAt: b.trialEndsAt);
+  factory Entitlement.from(BillingInfo b) => Entitlement(plan: b.plan, status: b.status, trialDay: b.trialDay, trialLength: b.trialLength, trialEndsAt: b.trialEndsAt, canCollect: b.canCollect);
 
   static int _tier(String plan) => switch (plan.toLowerCase().replaceAll(' ', '')) {
         'standard' => 1,
@@ -27,7 +29,7 @@ class Entitlement {
   int get tier => status == 'trial' ? 2 : _tier(plan);
 
   /// Whether the account may collect, approve, invite or change settings at all.
-  bool get active => status == 'trial' || status == 'active';
+  bool get active => canCollect && (status == 'trial' || status == 'active');
 
   int get trialDaysLeft => trialEndsAt != null ? (trialEndsAt!.difference(DateTime.now()).inHours / 24).ceil().clamp(0, 999) : (trialLength - trialDay).clamp(0, 999);
 

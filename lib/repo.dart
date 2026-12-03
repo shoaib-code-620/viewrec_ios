@@ -138,6 +138,10 @@ const _websiteUrl = String.fromEnvironment('WEBSITE_URL');
 /// the newer automation options) run on the app's sample data, exactly as before, while the rest uses the live API.
 const _allFromApi = bool.fromEnvironment('ALL_FROM_API');
 
+/// True when the app is connected to the live website API but some features still run on sample data (the default for a live build).
+/// Those screens show a small "Sample data" note so nobody mistakes them for live information.
+bool get showSampleNotices => !usingMock && !_allFromApi;
+
 final Repo repo = !usingMock
     ? (_allFromApi ? ApiRepo(_apiUrl) : LiveRepo(ApiRepo(_apiUrl, legacyAutomations: true)))
     : (_mobileApiUrl.isEmpty && _websiteUrl.isEmpty
@@ -190,6 +194,7 @@ class MockRepo implements Repo {
   };
   final _leads = [
     Lead(id: 'l1', phone: '+44 7700 800211', name: 'Rebecca Shaw', service: 'Roof inspection', message: 'Hi, I saw your video reviews. Can someone look at a leak above our bay window this week?', when: '12 min ago', source: 'Directory', status: 'new'),
+    Lead(id: 'l6', phone: '+44 7700 801266', name: 'Marcus Reid', service: 'Boiler replacement', message: 'Could you send me information and a price for a full boiler replacement? Happy to be called.', when: '5 min ago', source: 'Request information', status: 'new'),
     Lead(id: 'l2', phone: '+44 7700 800422', name: 'Imran Qureshi', service: 'Gutter replacement', message: 'Looking for a quote for a 3-bed semi. Photos available.', when: '2 h ago', source: 'Review page', status: 'new'),
     Lead(id: 'l3', phone: '+44 7700 800633', name: 'Claire Dubois', service: 'Chimney repair', message: 'Recommended by a neighbour. Free on Thursday morning.', when: 'Yesterday', source: 'Website embed', status: 'contacted'),
     Lead(id: 'l4', phone: '+44 7700 800844', name: 'Pete Warren', service: 'Skylight install', message: 'Thanks, we went with another firm.', when: '3 days ago', source: 'Directory', status: 'lost'),
@@ -1405,17 +1410,18 @@ class LiveRepo extends MockRepo {
   Future<List<ThreadMessage>> leadMessages(String leadId) => api.leadMessages(leadId);
   @override
   Future<ThreadMessage> sendLeadMessage(String leadId, String text) => api.sendLeadMessage(leadId, text);
+  // The live API has text replies only for now. Photos, files, voice notes, editing, reactions, deleting and calls are not on it yet.
   @override
   Future<ThreadMessage> sendLeadAttachment(String leadId, {required String kind, required String path, required String name, int size = 0, int durationMs = 0, void Function(double)? onProgress}) =>
-      api.sendLeadAttachment(leadId, kind: kind, path: path, name: name, size: size, durationMs: durationMs, onProgress: onProgress);
+      throw Exception('Sending photos, files and voice notes is coming soon. You can send text for now.');
   @override
-  Future<ThreadMessage> editLeadMessage(String leadId, String messageId, String text) => api.editLeadMessage(leadId, messageId, text);
+  Future<ThreadMessage> editLeadMessage(String leadId, String messageId, String text) => throw Exception('Editing messages is coming soon.');
   @override
-  Future<void> reactLeadMessage(String leadId, String messageId, String? emoji) => api.reactLeadMessage(leadId, messageId, emoji);
+  Future<void> reactLeadMessage(String leadId, String messageId, String? emoji) => throw Exception('Reactions are coming soon.');
   @override
-  Future<void> deleteLeadMessage(String leadId, String messageId) => api.deleteLeadMessage(leadId, messageId);
+  Future<void> deleteLeadMessage(String leadId, String messageId) => throw Exception('Deleting messages is coming soon.');
   @override
-  Future<ThreadMessage> logLeadCall(String leadId) => api.logLeadCall(leadId);
+  Future<ThreadMessage> logLeadCall(String leadId) => throw Exception('Logging calls is coming soon.');
 
   @override
   Future<PostsData> posts() => api.posts();
@@ -1452,7 +1458,9 @@ class LiveRepo extends MockRepo {
 
   /// The live API only has the older automation settings, so the newer options and the activity log are hidden.
   @override
-  Future<AutomationSettings> automations() async => (await api.automations())..supportsExtras = false;
+  Future<AutomationSettings> automations() async => (await api.automations())
+    ..supportsExtras = false
+    ..liveLimited = true;
   @override
   Future<void> saveAutomations(AutomationSettings s) => api.saveAutomations(s);
 

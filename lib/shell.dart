@@ -158,6 +158,17 @@ class ShellState extends State<Shell> {
     Section('Workspaces', 'Switch between businesses', Icons.swap_horizontal_circle_outlined, Icons.swap_horizontal_circle_rounded, const Color(0xFF3E94F5), (s) => const WorkspacesScreen()),
   ];
 
+  /// The sections that run on sample data when the app is connected to the live website (it does not have them yet).
+  static const _sampleOnly = {kMediaIndex, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
+
+  Widget _withSampleNote(Widget child, int i) {
+    if (!showSampleNotices || !_sampleOnly.contains(i)) return child;
+    return Column(children: [
+      const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: InfoBanner('Sample data. This part is not connected to the live website yet.', icon: Icons.science_outlined)),
+      Expanded(child: child),
+    ]);
+  }
+
   void goTo(int i) {
     if (i == index) return;
     mediaTab = 0;
@@ -235,7 +246,7 @@ class ShellState extends State<Shell> {
                 child: PageTransitionSwitcher(
                   duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 420),
                   transitionBuilder: (child, anim, secAnim) => FadeThroughTransition(animation: anim, secondaryAnimation: secAnim, fillColor: Colors.transparent, child: child),
-                  child: KeyedSubtree(key: ValueKey(index), child: sec.build(this)),
+                  child: KeyedSubtree(key: ValueKey(index), child: _withSampleNote(sec.build(this), index)),
                 ),
               ),
             ),

@@ -4,6 +4,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'investor.dart';
 import 'leadbeast.dart';
+import 'marketing_services.dart';
+import 'premium.dart';
 import 'verification.dart';
 import 'referrals.dart';
 import 'settings_extra.dart';
@@ -23,6 +25,8 @@ class AdditionalServicesScreen extends StatelessWidget {
       (Icons.verified_rounded, 'Business profiles', 'We keep your Google and social profiles active', C.primary, const ManagedServicesScreen()),
       (Icons.people_alt_rounded, 'Referral credit', 'Earn credit for businesses you bring', C.rec, const SubPageShell(title: 'Referrals', child: ReferralHubScreen())),
       (Icons.call_rounded, 'Talk to our team', 'Book a setup call', C.primary, const TalkToTeamScreen()),
+      (Icons.storefront_rounded, 'Marketing services', 'What our team can do for you: reviews, video, social and ads', C.amber, const _StandalonePage('Marketing services', MarketingServicesScreen())),
+      (Icons.workspace_premium_rounded, 'ViewRec Premium', 'Quick actions from your notifications. Coming soon', C.amber, const _StandalonePage('ViewRec Premium', PremiumScreen())),
       (Icons.account_balance_rounded, 'Investor dashboard', 'Your note, payments and documents', C.green, const _StandalonePage('Investor dashboard', InvestorScreen())),
       (Icons.radar_rounded, 'LeadBeast', 'Find, reach and close new customers', C.rec, const _StandalonePage('LeadBeast', LeadBeastScreen())),
     ];

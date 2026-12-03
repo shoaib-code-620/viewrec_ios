@@ -38,12 +38,12 @@ Last updated: 2 December 2026. Covers the mobile app (Flutter) and our stand-in 
 | Item | Status |
 | --- | --- |
 | Request review link | Built 2 Dec, both ways: the business sends a customer a personal link (Review requests > Send a review link, with Sent, Opened, Reviewed status), and a customer asks a business for one from its profile (Request review link button). Backend and app done; tested. |
-| Request information (no charge for hot leads message) | Not started |
+| Request information (no charge for hot leads message) | Built 3 Dec: a Request information button on a business profile (what you need, name, contact, message), hot leads arrive tagged "Hot lead · no charge" with a "Hot leads are free" line on Leads. Backend endpoint and tests on our server; sample data on the live build. |
 | Badges (Verified, Trusted, Recommended, blue/green tick) | Blue-tick verification screen only |
 | Investor dashboard | UI built 2 Dec on sample data (Overview, Payments, Investor benefits, Data room, Deal terms; Admin preview; payment schedule logic with unit tests). Legal wording is a marked placeholder until the website text is supplied. Uploads are off. |
 | Lead-gen automation | First version (automations) plus the LeadBeast UI built 2 Dec on sample data (Overview, Ideal customer, Leads, Outreach, Inbox, Deals, Market, Settings). Nothing is searched or sent. |
-| Marketing services listings | Marketing email screen only |
-| Viewrec Premium locked button | Not started |
+| Marketing services listings | Built 3 Dec on sample data in Additional services: six listings with prices, filters, what is included, and Ask about this. |
+| Viewrec Premium locked button | Built 3 Dec in Additional services: a locked, coming-soon page with a preview of the Approve, Send link and Reply quick buttons. |
 | About 10 test accounts with sample content | Done on the backend 2 Dec: test01 to test10 @viewrec.com, each with its own business, customers, testimonials and requests, in different verification states. Needs a backend restart to appear. |
 | Web download of the app | APK exists; needs hosting |
 | Search bar and public profile | Search screen exists; not yet checked against the brief |
@@ -77,6 +77,15 @@ Last updated: 2 December 2026. Covers the mobile app (Flutter) and our stand-in 
 
 **Quality**
 - 56 backend tests and 445 app tests pass. Several Android builds were made and installed on a phone.
+
+## Thursday 3 December
+
+- Request Information, ViewRec Premium (locked) and Marketing services listings built (see the table above). 57 backend tests and 451 app tests pass.
+- Live-site honesty: screens that run on sample data while the app is connected to the live website now show a small "Sample data. This part is not connected to the live website yet." note.
+- Live automations: only reminders can be changed (the live API's rule), so the other options are greyed out with a note; the newer options stay hidden.
+- Live leads: replies are text only; photos, files, voice notes, editing, reactions, deleting and calls say "coming soon" instead of failing.
+- Threads added as a platform; features now unlock from `canCollect` as the website API doc asks. Most of the other changes in the website API doc were already in the app (consent places, session before recording, the customer's name, idempotency keys, workspace header, null handling, new statuses). Still open: avatar recordings (audio only with an avatar, and using the avatar list the website returns). For now the app tells the customer to record with their face.
+- Pushed the Additional services move and the report to GitHub (`2290934..a395ed8`) so the iOS build can start.
 
 ## Plan for the rest of the week
 

@@ -60,13 +60,20 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
     }
   }
 
+  /// On the live site only the reminders can be changed for now, so everything else is shown greyed out.
+  Widget _soon(Widget child) => s.liveLimited ? Opacity(opacity: 0.5, child: IgnorePointer(child: child)) : child;
+
   @override
   Widget build(BuildContext context) => AppPage(children: [
         const Muted('Let ViewRec do the asking at the right moment, so you never forget.'),
         const SizedBox(height: 14),
+        if (s.liveLimited) ...[
+          const InfoBanner('On the live site only reminders can be changed for now. The other options are coming soon.', icon: Icons.lock_clock_rounded),
+          const SizedBox(height: 14),
+        ],
         const InfoBanner('Invitations only go out between 8am and 8pm where your business is, and never to the same person twice in six months.'),
         const SizedBox(height: 16),
-        AppCard(
+        _soon(AppCard(
           child: Column(children: [
             SwitchTile('Ask after every completed job', s.requestAfterJob, (v) => _change(() => s.requestAfterJob = v), subtitle: 'Send an invitation when a job is marked complete'),
             Divider(color: C.border),
@@ -74,7 +81,7 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
             Divider(color: C.border),
             SwitchTile('Thank-you message', s.thankYou, (v) => _change(() => s.thankYou = v), subtitle: 'Sent as soon as a video arrives'),
           ]),
-        ),
+        )),
         const SectionHeader('Reminders'),
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -96,7 +103,7 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
           ]),
         ),
         const SectionHeader('How we reach them'),
-        AppCard(
+        _soon(AppCard(
           child: Column(children: [
             for (final c in channels)
               InkWell(
@@ -111,15 +118,15 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
                 ),
               ),
           ]),
-        ),
+        )),
         const SectionHeader('Publishing'),
-        AppCard(
+        _soon(AppCard(
           child: Column(children: [
             SwitchTile('Auto-publish approved videos', s.autoPublish, (v) => _change(() => s.autoPublish = v), subtitle: 'Off by default - you choose each one'),
             Divider(color: C.border),
             SwitchTile('Polite hours only', s.politeHours, (v) => _change(() => s.politeHours = v), subtitle: '8am to 8pm in your timezone'),
           ]),
-        ),
+        )),
         if (s.supportsExtras) ...[
         const SectionHeader('Smart timing'),
         AppCard(

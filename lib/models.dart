@@ -195,6 +195,8 @@ class AutomationSettings {
   bool weeklySummary;
   /// False when the server only knows the older settings. The screen then hides the newer options and the activity log.
   bool supportsExtras = true;
+  /// True on the live website API, where only the reminders can be changed for now and messages go out as SMS plus email.
+  bool liveLimited = false;
   AutomationSettings({
     this.requestAfterJob = true,
     this.autoInvite = true,
