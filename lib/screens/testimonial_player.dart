@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../data.dart';
 import '../repo.dart';
-import '../theme.dart';
-import '../widgets.dart';
 
 /// Where a testimonial's recording is, as an address the phone can open. The website may give a full address or one that starts with "/".
 String? testimonialMediaUrl(String url, {String? base}) {

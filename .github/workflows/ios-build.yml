@@ -36,8 +36,8 @@ jobs:
         run: flutter test
 
       - name: Build iOS (no code signing)
-        # Connected to the live website API. Features it does not have yet run on the app's sample data. Switch the demo sign-in off.
-        run: flutter build ios --release --no-codesign --dart-define=API_URL=https://viewrec.com --dart-define=DUMMY_LOGIN=false
+        # Connected to the live website API, plus our own companion server for the mobile-only features. Anything else the website lacks runs on the app's sample data. Switch the demo sign-in off.
+        run: flutter build ios --release --no-codesign --dart-define=API_URL=https://viewrec.com --dart-define=COMPANION_URL=https://viewrec-mobile-api.onrender.com --dart-define=DUMMY_LOGIN=false
 
       - name: Package an unsigned .ipa
         run: |
