@@ -70,6 +70,8 @@
 		<false/>
 		<key>NSMotionUsageDescription</key>
 		<string>ViewRec uses the motion sensor so the water in Special mode moves with your phone.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Sign in to ViewRec with Face ID.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>ViewRec uses the camera so you can record your testimonial.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

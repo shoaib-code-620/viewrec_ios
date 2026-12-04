@@ -25,6 +25,9 @@ abstract class Repo {
   Future<void> beginRecording(String inviteToken);
   Future<void> signOut();
 
+  /// Signs in again from a saved renewable token (fingerprint sign-in). False when the server no longer accepts it.
+  Future<bool> resumeSession(String refreshToken);
+
   Future<List<Customer>> customers();
   Future<Customer> addCustomer({required String name, required String job, String? contact});
   Future<void> setCustomerStatus(String id, String status);
@@ -127,6 +130,13 @@ String get apiBaseUrl => _apiUrl;
 
 const _mobileApiUrl = String.fromEnvironment('MOBILE_API_URL');
 
+/// COMPANION_URL: our own server for the mobile-only features the live website does not have yet (the Media tab, review templates, verification,
+/// review links and requests, referrals, video settings and embeds). Everything the website has still comes from API_URL. The same sign-in token
+/// is sent to both, and the companion server checks it with the website, so there is no second login.
+const _companionUrl = String.fromEnvironment('COMPANION_URL');
+bool get usingCompanion => !usingMock && _companionUrl.isNotEmpty;
+String get companionBaseUrl => _companionUrl;
+
 /// API_URL: everything comes from the real backend.
 /// MOBILE_API_URL only: the mobile-only parts (sign-in, Media, Media insights) come from the mobile API and the rest stays sample data
 /// until the website backend is connected.
@@ -142,8 +152,11 @@ const _allFromApi = bool.fromEnvironment('ALL_FROM_API');
 /// Those screens show a small "Sample data" note so nobody mistakes them for live information.
 bool get showSampleNotices => !usingMock && !_allFromApi;
 
+/// The More sections that run on real data because the companion server has them.
+const companionSections = {14, 18, 19, 20, 21, 22, 23};
+
 final Repo repo = !usingMock
-    ? (_allFromApi ? ApiRepo(_apiUrl) : LiveRepo(ApiRepo(_apiUrl, legacyAutomations: true)))
+    ? (_allFromApi ? ApiRepo(_apiUrl) : LiveRepo(ApiRepo(_apiUrl, legacyAutomations: true), companion: _companionUrl.isEmpty ? null : ApiRepo(_companionUrl, authBase: _apiUrl)))
     : (_mobileApiUrl.isEmpty && _websiteUrl.isEmpty
         ? MockRepo()
         : HybridRepo(_mobileApiUrl.isEmpty ? MockRepo() : ApiRepo(_mobileApiUrl), website: _websiteUrl.isEmpty ? null : WebsiteApi(_websiteUrl)));
@@ -169,6 +182,9 @@ class MockRepo implements Repo {
 
   @override
   Future<void> beginRecording(String inviteToken) async {}
+
+  @override
+  Future<bool> resumeSession(String refreshToken) async => true;
 
   @override
   Future<void> signIn(String email, String password) async {
@@ -793,6 +809,44 @@ class ApiAuth {
   static String? refreshToken;
   /// The business being worked in, when it is not the person's own. Sent as X-Workspace-Id on every request.
   static String? workspaceId;
+  /// Called with the new renewable token each time one is issued (null when it is refused), so fingerprint sign-in always holds the latest.
+  static Future<void> Function(String?)? persist;
+
+  static Future<bool>? _renewing;
+
+  /// Gets a new access token with the renewable one. The server replaces the renewable token every time, so two calls at once would make the
+  /// second one fail and sign the person out: they all wait for the same renewal. If another call already renewed it, nothing more is needed.
+  /// Only a clear "no" from the server (400, 401, 403) ends the sign-in. A busy or unreachable server (429, 5xx, no network) keeps it, so the
+  /// fingerprint sign-in is not lost on a bad moment.
+  static Future<bool> refresh(String base, {String? usedToken}) {
+    if (usedToken != null && token != null && token != usedToken) return Future.value(true);
+    return _renewing ??= _renew(base).whenComplete(() => _renewing = null);
+  }
+
+  static Future<bool> _renew(String base) async {
+    final sent = refreshToken;
+    if (sent == null) return false;
+    try {
+      final r = await http
+          .post(Uri.parse('$base/api/v1/auth/refresh'), headers: headers(json: true), body: jsonEncode({'refreshToken': sent}))
+          .timeout(const Duration(seconds: 10));
+      if (r.statusCode == 200) {
+        final j = jsonDecode(r.body) as Map<String, dynamic>;
+        token = j['accessToken'] as String?;
+        refreshToken = j['refreshToken'] as String?;
+        await persist?.call(refreshToken);
+        return token != null;
+      }
+      if (r.statusCode == 400 || r.statusCode == 401 || r.statusCode == 403) {
+        token = null;
+        refreshToken = null;
+        await persist?.call(null);
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
   static const appVersion = '1.0.0';
   static Map<String, String> headers({bool json = false}) => {
         if (json) 'Content-Type': 'application/json',
@@ -807,7 +861,9 @@ class ApiRepo implements Repo {
   final String base;
   /// The live website API only knows the older automation settings, so only those are sent.
   final bool legacyAutomations;
-  ApiRepo(this.base, {this.legacyAutomations = false});
+  /// Where a refused token is renewed. The companion server has no logins of its own: the website renews the token.
+  final String? authBase;
+  ApiRepo(this.base, {this.legacyAutomations = false, this.authBase});
 
   /// One id for each action. The server answers a repeated request with the same key once, so a retry never sends a message twice.
   static String newKey() {
@@ -856,29 +912,13 @@ class ApiRepo implements Repo {
 
   /// The access token only lives 15 minutes. When a call is refused as signed out, the refresh token gets a new one and the call is tried once more.
   Future<http.Response> _retrying(Future<http.Response> Function() call) async {
+    final used = ApiAuth.token;
     final r = await call();
-    if (r.statusCode == 401 && ApiAuth.refreshToken != null && await _refresh()) return call();
+    if (r.statusCode == 401 && ApiAuth.refreshToken != null && await _refresh(used)) return call();
     return r;
   }
 
-  Future<bool> _refresh() async {
-    try {
-      final r = await http
-          .post(_u('/api/v1/auth/refresh'), headers: ApiAuth.headers(json: true), body: jsonEncode({'refreshToken': ApiAuth.refreshToken}))
-          .timeout(_timeout);
-      if (r.statusCode != 200) {
-        ApiAuth.token = null;
-        ApiAuth.refreshToken = null;
-        return false;
-      }
-      final j = jsonDecode(r.body) as Map<String, dynamic>;
-      ApiAuth.token = j['accessToken'] as String?;
-      ApiAuth.refreshToken = j['refreshToken'] as String?;
-      return ApiAuth.token != null;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> _refresh([String? usedToken]) => ApiAuth.refresh(authBase ?? base, usedToken: usedToken);
 
   @override
   Future<void> signIn(String email, String password) async {
@@ -895,6 +935,13 @@ class ApiRepo implements Repo {
     if (j['twoFactorRequired'] == true) throw Exception('Two-step sign-in is not in the app yet. Turn it off on the website for now.');
     ApiAuth.token = j['accessToken'] as String?;
     ApiAuth.refreshToken = j['refreshToken'] as String?;
+    ApiAuth.persist?.call(ApiAuth.refreshToken);
+  }
+
+  @override
+  Future<bool> resumeSession(String refreshToken) async {
+    ApiAuth.refreshToken = refreshToken;
+    return _refresh();
   }
 
   @override
@@ -1327,6 +1374,8 @@ class HybridRepo extends MockRepo {
   @override
   Future<void> signOut() => api.signOut();
   @override
+  Future<bool> resumeSession(String refreshToken) => api.resumeSession(refreshToken);
+  @override
   Future<MediaInsights> mediaInsights(int days) => api.mediaInsights(days);
   @override
   Future<List<StoryGroup>> stories() => api.stories();
@@ -1371,7 +1420,9 @@ class HybridRepo extends MockRepo {
 /// The mobile-only features it does not have yet (the Media tab and Media insights, the logo upload, the automations activity log) run on sample data.
 class LiveRepo extends MockRepo {
   final ApiRepo api;
-  LiveRepo(this.api);
+  /// Our own server for the mobile-only features. Null: those stay on sample data.
+  final ApiRepo? companion;
+  LiveRepo(this.api, {this.companion});
 
   @override
   bool get hostedPayment => api.hostedPayment;
@@ -1379,6 +1430,8 @@ class LiveRepo extends MockRepo {
   Future<void> signIn(String email, String password) => api.signIn(email, password);
   @override
   Future<void> signOut() => api.signOut();
+  @override
+  Future<bool> resumeSession(String refreshToken) => api.resumeSession(refreshToken);
   @override
   Future<void> beginRecording(String inviteToken) => api.beginRecording(inviteToken);
   @override
@@ -1476,6 +1529,48 @@ class LiveRepo extends MockRepo {
   Future<void> submitWrittenTestimonial({String clientName = '', Set<String> uses = const {}, required String inviteToken, required int rating, required String text, required String agreedAt}) =>
       api.submitWrittenTestimonial(clientName: clientName, uses: uses, inviteToken: inviteToken, rating: rating, text: text, agreedAt: agreedAt);
 
-  // Not on the live API yet, so these stay on the sample data from MockRepo: mediaInsights, stories, markStorySeen, reels, setFollow, publicProfile,
-  // followersOf, followingOf, report, setBlock, blockedAccounts, setLike, setSave, comments, addComment, createContent, automationLog and uploadLogo.
+  // Not on the live API yet. With a companion server they come from it, otherwise they stay on the sample data from MockRepo.
+  // automationLog and uploadLogo stay on sample data: they act on the website's own customers and logo, which the companion does not have.
+  @override
+  Future<MediaInsights> mediaInsights(int days) => companion?.mediaInsights(days) ?? super.mediaInsights(days);
+  @override
+  Future<List<StoryGroup>> stories() => companion?.stories() ?? super.stories();
+  @override
+  Future<void> markStorySeen(String groupId) => companion?.markStorySeen(groupId) ?? super.markStorySeen(groupId);
+  @override
+  Future<List<Reel>> reels() => companion?.reels() ?? super.reels();
+  @override
+  Future<void> setFollow(String businessId, bool follow) => companion?.setFollow(businessId, follow) ?? super.setFollow(businessId, follow);
+  @override
+  Future<PublicProfile> publicProfile(String businessId) => companion?.publicProfile(businessId) ?? super.publicProfile(businessId);
+  @override
+  Future<List<BusinessRef>> followersOf(String businessId) => companion?.followersOf(businessId) ?? super.followersOf(businessId);
+  @override
+  Future<List<BusinessRef>> followingOf(String businessId) => companion?.followingOf(businessId) ?? super.followingOf(businessId);
+  @override
+  Future<void> report({required String targetType, required String targetId, required String reason, String note = ''}) =>
+      companion?.report(targetType: targetType, targetId: targetId, reason: reason, note: note) ?? super.report(targetType: targetType, targetId: targetId, reason: reason, note: note);
+  @override
+  Future<void> setBlock(String businessId, bool block) => companion?.setBlock(businessId, block) ?? super.setBlock(businessId, block);
+  @override
+  Future<List<BusinessRef>> blockedAccounts() => companion?.blockedAccounts() ?? super.blockedAccounts();
+  @override
+  Future<void> setLike(String reelId, bool like) => companion?.setLike(reelId, like) ?? super.setLike(reelId, like);
+  @override
+  Future<void> setSave(String reelId, bool save) => companion?.setSave(reelId, save) ?? super.setSave(reelId, save);
+  @override
+  Future<List<Comment>> comments(String reelId) => companion?.comments(reelId) ?? super.comments(reelId);
+  @override
+  Future<Comment> addComment(String reelId, String text) => companion?.addComment(reelId, text) ?? super.addComment(reelId, text);
+  @override
+  Future<void> createContent({required String kind, required XFile file, required bool isVideo, String caption = '', String duration = '0:00', EditSpec? edits, void Function(double)? onProgress}) =>
+      companion?.createContent(kind: kind, file: file, isVideo: isVideo, caption: caption, duration: duration, edits: edits, onProgress: onProgress) ??
+      super.createContent(kind: kind, file: file, isVideo: isVideo, caption: caption, duration: duration, edits: edits, onProgress: onProgress);
+}
+
+/// A free companion server sleeps when nobody uses it and takes up to a minute to wake. Asking it for its health page as the app opens
+/// gives it a head start, so the screens that need it are ready by the time they are opened. Nothing is shown and any failure is ignored.
+void wakeCompanion() {
+  if (!usingCompanion) return;
+  http.get(Uri.parse('$_companionUrl/api/health')).timeout(const Duration(seconds: 90)).then((_) {}, onError: (_) {});
 }

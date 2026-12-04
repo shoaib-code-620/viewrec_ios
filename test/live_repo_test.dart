@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viewrec/data.dart';
+import 'package:viewrec/media_data.dart';
 import 'package:viewrec/models.dart';
 import 'package:viewrec/repo.dart';
 
@@ -33,6 +34,7 @@ class _FakeApi extends ApiRepo {
 }
 
 void main() {
+  companionTests();
   test('what the live API has comes from the API', () async {
     final api = _FakeApi();
     final repo = LiveRepo(api);
@@ -58,5 +60,50 @@ void main() {
     final s = await repo.automations();
     expect(s.supportsExtras, false);
     expect(AutomationSettings().supportsExtras, true, reason: 'our own server and the sample data keep them');
+  });
+}
+
+/// Stands in for our own companion server.
+class _FakeCompanion extends ApiRepo {
+  final calls = <String>[];
+  _FakeCompanion() : super('http://companion.invalid', authBase: 'http://live.invalid');
+  @override
+  Future<List<StoryGroup>> stories() async {
+    calls.add('stories');
+    return [];
+  }
+
+  @override
+  Future<List<Reel>> reels() async {
+    calls.add('reels');
+    return [];
+  }
+
+  @override
+  Future<MediaInsights> mediaInsights(int days) async {
+    calls.add('mediaInsights');
+    return MockRepo().mediaInsights(days);
+  }
+}
+
+void companionTests() {
+  test('with a companion server, the mobile-only features come from it and the website keeps the rest', () async {
+    final api = _FakeApi();
+    final companion = _FakeCompanion();
+    final repo = LiveRepo(api, companion: companion);
+    await repo.stories();
+    await repo.reels();
+    await repo.mediaInsights(7);
+    await repo.customers();
+    expect(companion.calls, ['stories', 'reels', 'mediaInsights']);
+    expect(api.calls, ['customers'], reason: 'customers still come from the website, never from the companion');
+  });
+
+  test('the companion never gets the website-owned things (customers, automations)', () async {
+    final companion = _FakeCompanion();
+    final repo = LiveRepo(_FakeApi(), companion: companion);
+    await repo.customers();
+    await repo.automations();
+    expect(companion.calls, isEmpty);
   });
 }

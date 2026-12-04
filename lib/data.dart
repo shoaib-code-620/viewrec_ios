@@ -51,6 +51,8 @@ class Video {
   /// What was said (the customer's words, which you can correct) and what the AI found in it.
   String transcript;
   final String aiSummary;
+  /// The recording: its address, kind (audio/* is a voice recording) and picture, as the website gives them. Empty on sample data.
+  final String url, mimeType, thumbnailUrl;
   Video({
     required this.id,
     required this.name,
@@ -71,6 +73,9 @@ class Video {
     this.captureNotes = const [],
     String? transcript,
     this.aiSummary = '',
+    this.url = '',
+    this.mimeType = '',
+    this.thumbnailUrl = '',
   })  : consent = consent ?? const ['Website', 'Social media', 'Marketing'],
         transcript = transcript ?? quote;
 
@@ -94,6 +99,9 @@ class Video {
         captureNotes: List<String>.from(j['captureNotes'] ?? const []),
         transcript: j['transcript'],
         aiSummary: j['aiSummary'] ?? '',
+        url: '${j['url'] ?? ''}',
+        mimeType: '${j['mimeType'] ?? ''}',
+        thumbnailUrl: '${j['thumbnailUrl'] ?? ''}',
       );
 }
 

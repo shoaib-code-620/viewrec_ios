@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'testimonial_player.dart';
 import 'package:flutter/services.dart';
 import '../liquid_widgets.dart';
 import '../repo.dart';
@@ -144,7 +145,10 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
     return Scaffold(
       body: AppPage(reveal: false, children: [
         const BackHeader('Testimonial', trailing: Icon(Icons.ios_share_rounded, size: 22)),
-        Hero(tag: 'video_${v.id}', child: VideoThumb(hue: v.hue, duration: v.duration, height: 240)),
+        if (v.url.isNotEmpty && !v.written)
+          TestimonialPlayer(video: v)
+        else
+          Hero(tag: 'video_${v.id}', child: VideoThumb(hue: v.hue, duration: v.duration, height: 240)),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(

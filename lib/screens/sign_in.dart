@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../biometric.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
 import '../repo.dart';
@@ -19,10 +20,20 @@ void _enter(BuildContext context) {
 class SignInScreen extends StatelessWidget {
   const SignInScreen({super.key});
 
-  void _email(BuildContext context) => showSheet(context, _EmailForm(onDone: () {
+  void _email(BuildContext context) => showSheet(context, _EmailForm(onDone: () async {
         Navigator.pop(context);
-        _enter(context);
+        await offerFingerprint(context);
+        if (context.mounted) _enter(context);
       }));
+
+  /// Signs in with the fingerprint saved earlier.
+  Future<void> _fingerprint(BuildContext context) async {
+    try {
+      if (await Biometric.signIn() && context.mounted) _enter(context);
+    } catch (e) {
+      if (context.mounted) showMsg(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
 
   /// Google and Apple need the real sign-in service. With sample data they go straight in; against a server they say so.
   void _social(BuildContext context, String provider) {
@@ -54,6 +65,22 @@ class SignInScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                 child: Column(children: [
+                  FutureBuilder<bool>(
+                    future: Biometric.enabled,
+                    builder: (context, snap) => snap.data == true
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _ProviderButton(
+                              key: const ValueKey('signin_fingerprint'),
+                              label: 'Sign in with fingerprint',
+                              leading: Icon(Icons.fingerprint_rounded, size: 26, color: C.dark ? Colors.black : Colors.white),
+                              background: C.primary,
+                              foreground: C.dark ? Colors.black : Colors.white,
+                              onTap: () => _fingerprint(context),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   _ProviderButton(
                     key: const ValueKey('signin_google'),
                     label: 'Continue with Google',
@@ -92,9 +119,31 @@ class SignInScreen extends StatelessWidget {
       );
 }
 
+/// After a first sign-in with a password: offers to use the fingerprint next time. Asked once per sign-in, and only when the phone has one set up.
+Future<void> offerFingerprint(BuildContext context) async {
+  if (!await Biometric.available || await Biometric.enabled) return;
+  if (!context.mounted) return;
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: Icon(Icons.fingerprint_rounded, size: 40, color: C.primary),
+      title: const Text('Use your fingerprint next time?'),
+      content: const Text('Sign in with a touch instead of typing your password. Your password is never stored on the phone.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Turn on')),
+      ],
+    ),
+  );
+  if (yes == true) {
+    final ok = await Biometric.enable();
+    if (context.mounted && !ok) showMsg(context, 'Fingerprint sign-in was not turned on.');
+  }
+}
+
 /// Email and password. With sample data any email and password go in; against a server the server decides.
 class _EmailForm extends StatefulWidget {
-  final VoidCallback onDone;
+  final Future<void> Function() onDone;
   const _EmailForm({required this.onDone});
   @override
   State<_EmailForm> createState() => _EmailFormState();

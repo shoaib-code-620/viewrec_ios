@@ -2,12 +2,26 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:viewrec/biometric.dart';
+
+/// A phone with no fingerprint, so tests never wait for the real system prompt. Tests of fingerprint sign-in swap in their own.
+class _NoFingerprint implements BiometricBackend {
+  @override
+  Future<bool> available() async => false;
+  @override
+  Future<bool> confirm(String reason) async => false;
+  @override
+  Future<String?> read() async => null;
+  @override
+  Future<void> save(String? value) async {}
+}
 
 /// Tests normally draw text with a blocky placeholder font, which makes every
 /// line look far too wide. Load the real Roboto from the Flutter SDK so
 /// overflow checks match what a phone shows.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  Biometric.backend = _NoFingerprint();
   final root = Platform.environment['FLUTTER_ROOT'] ?? 'D:/flutter';
   final dir = '$root/bin/cache/artifacts/material_fonts';
   final loader = FontLoader('Roboto');

@@ -812,9 +812,16 @@ class ApiWebRepo implements WebRepo {
   Uri _u(String p) => Uri.parse('$base$p');
 
   Future<dynamic> _call(String method, String p, [Map<String, dynamic>? body]) async {
-    final req = http.Request(method, _u(p))..headers.addAll(ApiAuth.headers(json: true));
-    if (body != null) req.body = jsonEncode(body);
-    final r = await http.Response.fromStream(await req.send().timeout(_timeout));
+    Future<http.Response> once() async {
+      final req = http.Request(method, _u(p))..headers.addAll(ApiAuth.headers(json: true));
+      if (body != null) req.body = jsonEncode(body);
+      return http.Response.fromStream(await req.send().timeout(_timeout));
+    }
+
+    final used = ApiAuth.token;
+    var r = await once();
+    // A token that ran out is renewed (always at the website, which signs people in) and the call is tried once more.
+    if (r.statusCode == 401 && ApiAuth.refreshToken != null && await ApiAuth.refresh(apiBaseUrl, usedToken: used)) r = await once();
     if (r.statusCode >= 400) {
       String msg = 'Request failed (${r.statusCode})';
       try {
@@ -1039,14 +1046,16 @@ class ApiWebRepo implements WebRepo {
 /// The website tools (groups, calendar, templates, gallery, embeds, team, support and so on) stay sample data until the server has them.
 /// Build with `--dart-define=WEB_TOOLS_API=true` once it does.
 const _webToolsApi = bool.fromEnvironment('WEB_TOOLS_API');
-final WebRepo webRepo = usingMock ? MockWebRepo() : (_webToolsApi ? ApiWebRepo(apiBaseUrl) : LiveWebRepo(ApiWebRepo(apiBaseUrl)));
+final WebRepo webRepo = usingMock ? MockWebRepo() : (_webToolsApi ? ApiWebRepo(apiBaseUrl) : LiveWebRepo(ApiWebRepo(apiBaseUrl), companion: usingCompanion ? ApiWebRepo(companionBaseUrl) : null));
 
 /// Used when the app is connected to the live website API. The website tools the API has (the gallery, support chat as text, and workspaces) use the API.
 /// All the others (templates, contact bundles, calendar, verification, review requests and links, referrals, video settings, embeds, security, team,
 /// publishing destinations, AI helpers and marketing email) are not on it yet, so they run on the sample data, as before.
 class LiveWebRepo extends MockWebRepo {
   final ApiWebRepo api;
-  LiveWebRepo(this.api);
+  /// Our own server for the tools the website does not have yet. Null: those stay on sample data.
+  final ApiWebRepo? companion;
+  LiveWebRepo(this.api, {this.companion});
 
   @override
   Future<List<GalleryFolder>> galleryFolders() => api.galleryFolders();
@@ -1076,6 +1085,50 @@ class LiveWebRepo extends MockWebRepo {
   Future<void> reactSupportMessage(String messageId, String? emoji) => throw Exception('Reactions in Support are coming soon.');
   @override
   Future<void> deleteSupportMessage(String messageId) => throw Exception('Deleting Support messages is coming soon.');
+
+  // Not on the live API yet. With a companion server they come from it. Bundles, the calendar, team, marketing email and security stay on sample
+  // data: they work on the website's own customers and password, which the companion server must never hold.
+  @override
+  Future<List<ReviewTemplate>> templates() => companion?.templates() ?? super.templates();
+  @override
+  Future<ReviewTemplate> saveTemplate({String? id, required String name, required List<String> questions}) => companion?.saveTemplate(id: id, name: name, questions: questions) ?? super.saveTemplate(id: id, name: name, questions: questions);
+  @override
+  Future<void> deleteTemplate(String id) => companion?.deleteTemplate(id) ?? super.deleteTemplate(id);
+  @override
+  Future<void> setDefaultTemplate(String id) => companion?.setDefaultTemplate(id) ?? super.setDefaultTemplate(id);
+  @override
+  Future<Verification> verification() => companion?.verification() ?? super.verification();
+  @override
+  Future<Verification> uploadVerificationDoc({required String name, required String path}) => companion?.uploadVerificationDoc(name: name, path: path) ?? super.uploadVerificationDoc(name: name, path: path);
+  @override
+  Future<List<ReviewAccessRequest>> reviewRequests() => companion?.reviewRequests() ?? super.reviewRequests();
+  @override
+  Future<void> decideReviewRequest(String id, {required bool approve}) => companion?.decideReviewRequest(id, approve: approve) ?? super.decideReviewRequest(id, approve: approve);
+  @override
+  Future<List<ReviewLink>> reviewLinks() => companion?.reviewLinks() ?? super.reviewLinks();
+  @override
+  Future<ReviewLink> createReviewLink({required String name, required String contact}) => companion?.createReviewLink(name: name, contact: contact) ?? super.createReviewLink(name: name, contact: contact);
+  @override
+  Future<void> requestReviewLink(String handle, {required String name, required String contact, String message = ''}) =>
+      companion?.requestReviewLink(handle, name: name, contact: contact, message: message) ?? super.requestReviewLink(handle, name: name, contact: contact, message: message);
+  @override
+  Future<void> requestInformation(String handle, {required String name, required String contact, required String topic, String message = ''}) =>
+      companion?.requestInformation(handle, name: name, contact: contact, topic: topic, message: message) ?? super.requestInformation(handle, name: name, contact: contact, topic: topic, message: message);
+  @override
+  Future<ReferralInfo> referrals() => companion?.referrals() ?? super.referrals();
+  @override
+  Future<VideoSettings> videoSettings() => companion?.videoSettings() ?? super.videoSettings();
+  @override
+  Future<void> saveVideoSettings(VideoSettings s) => companion?.saveVideoSettings(s) ?? super.saveVideoSettings(s);
+  @override
+  Future<List<EmbedItem>> embeds() => companion?.embeds() ?? super.embeds();
+  @override
+  Future<EmbedItem> createEmbed({required String name, required String layout, required int count}) => companion?.createEmbed(name: name, layout: layout, count: count) ?? super.createEmbed(name: name, layout: layout, count: count);
+  @override
+  Future<void> deleteEmbed(String id) => companion?.deleteEmbed(id) ?? super.deleteEmbed(id);
+  @override
+  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) =>
+      companion?.sendEmbedAccess(id, host: host, site: site, username: username, password: password, note: note) ?? super.sendEmbedAccess(id, host: host, site: site, username: username, password: password, note: note);
 
   @override
   Future<List<Workspace>> workspaces() => api.workspaces();

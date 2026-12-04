@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import './icons.dart';
+import 'fingerprint_tile.dart';
 import 'liquid_bar.dart';
 import 'motion.dart';
 import 'order_store.dart';
@@ -162,7 +163,7 @@ class ShellState extends State<Shell> {
   static const _sampleOnly = {kMediaIndex, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
 
   Widget _withSampleNote(Widget child, int i) {
-    if (!showSampleNotices || !_sampleOnly.contains(i)) return child;
+    if (!showSampleNotices || !_sampleOnly.contains(i) || (usingCompanion && companionSections.contains(i))) return child;
     return Column(children: [
       const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: InfoBanner('Sample data. This part is not connected to the live website yet.', icon: Icons.science_outlined)),
       Expanded(child: child),
@@ -718,6 +719,7 @@ class _MoreGridState extends State<_MoreGrid> {
         child: Column(children: [
           Tile(icon: PIconsRegular.question, title: 'Help & FAQs', onTap: () => shell.push(const HelpScreen())),
           Tile(icon: Icons.chat_bubble_outline_rounded, title: 'Ask the assistant', onTap: () => shell.push(const AssistantScreen())),
+          const FingerprintTile(),
           Tile(
             icon: PIconsRegular.signOut,
             iconColor: C.rec,
@@ -851,3 +853,4 @@ void showVideoLinkSheet(BuildContext context, {String link = 'https://viewrec.co
     ]),
   );
 }
+

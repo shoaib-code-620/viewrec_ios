@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
 import 'screens/welcome.dart';
 import 'theme.dart';
+import 'repo.dart' show wakeCompanion;
 import 'theme_controller.dart';
 
 Future<void> main() async {
@@ -11,6 +12,7 @@ Future<void> main() async {
   // Draw behind the status and navigation bars so the soft background runs edge to edge.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await ThemeController.instance.load();
+  wakeCompanion();
   runApp(const ViewRecApp());
 }
 

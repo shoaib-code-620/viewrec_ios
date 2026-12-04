@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../fingerprint_tile.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -195,6 +196,7 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
             AppButton(saving ? 'Saving…' : 'Change password', loading: saving, onTap: saving ? null : _save),
           ]),
         ),
+        const FingerprintTile(asCard: true),
         const SizedBox(height: 16),
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
