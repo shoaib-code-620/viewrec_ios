@@ -6,6 +6,13 @@ Please read these two files first. They have the request and response shapes, th
 - `MOBILE_API.md` (every endpoint, numbered, with examples)
 - `BACKEND_HANDOFF.md` (database tables, the review-link flow, and the section "Added 10 Dec")
 
+## What exists today (checked on 10 Dec against `https://viewrec.com/api/v1`)
+Already there, no work needed: `meta`, `overview`, `customers`, `videos`, `leads` and lead messages, `posts`, `insights`, `accounts`, `notifications`, `billing`, `automations`, `profile`, `workspaces`, `support/thread`, `gallery/folders`, `gallery/items`, and `POST invitations`.
+
+Missing (they answer 404): `feed`, `stories`, `profiles/:handle`, `blocks`, `insights/media`, `templates`, `verification`, `review-requests`, `review-links`, `referrals`, `video-settings`, `embeds`, `bundles`, `calendar`, `security`, `team`, `review-page`, `business-page`, `ai/script`, `devices`, `automations/log`. The website dashboard already does all of these on its own pages, so most of the logic exists. The app only needs them exposed as JSON on `/api/v1` with the same bearer token.
+
+The app now uses ONLY the website API. Nothing else is needed from the Render server.
+
 ## General rules
 - Same base path and token as today: `/api/v1`, `Authorization: Bearer <token>`, same refresh flow, same workspace header.
 - Same error shape as the existing website API (a plain sentence the app can show, plus a code).
@@ -39,8 +46,10 @@ Please read these two files first. They have the request and response shapes, th
 - Calendar: `GET /calendar`.
 - Marketing email: `POST /marketing/email`.
 - Security: `GET /security`, `PUT /security/two-factor`, `DELETE /security/devices/:id`, `POST /security/sign-out-others`.
-- Workspaces: `GET /workspaces`, `POST /workspaces/:id/switch`.
-- Support chat: `GET` and `POST /support/thread`, attachments, edit and delete.
+- Workspaces: `POST /workspaces/:id/switch` (the list exists).
+- Support chat: attachments, edit and delete (the basic thread already exists).
+- Team (Admin control): `GET` and `POST /team`, `PUT /team/:id`, `DELETE /team/:id` with per-section access (None, View, Edit).
+- Publishing destinations: `GET` and `POST /destinations`, `DELETE /destinations/:id` (website webhook and "post by hand" channels).
 - Devices (push tokens): `POST /devices`, `DELETE /devices/:token`.
 - Billing extras: `POST /billing/card-setup`, `POST /billing/card`, `DELETE /billing/card`, `GET /billing/checkout-link`, `GET /checkout/:ticket`.
 - Meta: `GET /meta` returns `{ minAppVersion, latestAppVersion, features }`.
