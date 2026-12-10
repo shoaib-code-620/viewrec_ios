@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../async_view.dart';
 import '../data.dart';
 import '../repo.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'support_chat.dart';
@@ -79,7 +80,7 @@ class _AccountsBodyState extends State<_AccountsBody> {
           const SizedBox(height: 16),
           AppButton('Continue', icon: Icons.open_in_new_rounded, onTap: () {
             Navigator.pop(context);
-            _run(p, () => repo.connectAccount(p.id), () => connected[p.id] = 'Hartley Roofing', '$name connected');
+            _run(p, () => repo.connectAccount(p.id), () => connected[p.id] = myBusiness, '$name connected');
           }),
         ]),
       );

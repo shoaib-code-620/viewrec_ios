@@ -1999,3 +1999,9 @@ The app now has editors for these. They save on the phone only until the website
 3. **AI script** (`POST /api/v1/ai/script`): `{ topic, tone, business, seconds }` where `seconds` is 30, 60 or 90. Returns `{ script }`.
 4. **Account state** (`GET /api/v1/accounts`): a link that stopped working must say so, for example the value "Needs reconnecting", so the app can show a Reconnect button.
 5. **Gallery items** must return a `url` the phone can open (image, video and document), so the app can preview, download and copy the link.
+
+## Added 11 Dec: invitations list
+
+`GET /api/v1/invitations` answers 405 today (only POST exists). The app's Home shows the website's count of invitations (3 on the demo account), but the Invitations screen can only list phonebook customers who are "invited" or "recorded" (1), so the two numbers disagree. Please add `GET /invitations` returning one row per invitation, including link-only ones and people who are not in the phonebook:
+`[{ id, name, contact, channel: email|sms|link, status: sent|opened|submitted|expired, createdAt, openedAt, remindersSent, remindersMax, link, history: [{ at, channel }] }]`.
+The app will list these and the two numbers will match.

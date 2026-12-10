@@ -112,7 +112,7 @@ class BillingScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _Row('Plan', b.plan),
                   _Row('Status', status),
-                  _Row('Billed to', b.hasCard ? b.cardLabel : 'No card yet'),
+                  _Row('Billed to', b.hasCard ? b.cardLabel : (b.billingEmail.isNotEmpty ? b.billingEmail : 'No card yet')),
                   if (b.stopped && b.endsOn.isNotEmpty) _Row('Runs until', b.endsOn),
                   const SizedBox(height: 6),
                   if (b.status == 'trial' && !b.stopped)

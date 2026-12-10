@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -15,7 +16,7 @@ class _InviteComposerScreenState extends State<InviteComposerScreen> {
   int channel = 0;
   bool reminder = true;
   late final TextEditingController who = TextEditingController(text: widget.to ?? '');
-  final msg = TextEditingController(text: 'Hi {first_name}, thanks for choosing Hartley Roofing. Would you record a quick 2-minute video about how it went? The words are on screen, no app needed. {link}');
+  final msg = TextEditingController(text: 'Hi {first_name}, thanks for choosing $myBusiness. Would you record a quick 2-minute video about how it went? The words are on screen, no app needed. {link}');
   final contacts = demoCustomers().where((c) => c.status != 'skipped').toList();
 
   @override

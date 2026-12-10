@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../liquid_widgets.dart';
 import '../repo.dart';
 import '../data.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../web_data.dart';
 import '../widgets.dart';
@@ -20,7 +21,7 @@ class VideoDetailScreen extends StatefulWidget {
 class _VideoDetailScreenState extends State<VideoDetailScreen> {
   late bool approved = widget.video.status != 'pending';
   late final transcript = TextEditingController(text: widget.video.transcript);
-  late final caption = TextEditingController(text: '"${widget.video.quote}"\n\n- ${widget.video.name}, customer of Hartley Roofing');
+  late final caption = TextEditingController(text: '"${widget.video.quote}"\n\n- ${widget.video.name}, customer of $myBusiness');
   late String savedTranscript = widget.video.transcript;
   Map<String, String> accounts = {};
   List<PublishDestination> destinations = [];

@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../web_data.dart';
 import '../widgets.dart';
 import 'create_content.dart';
+import 'testimonial_player.dart' show testimonialMediaHeaders;
 
 String fmtBytes(int b) {
   if (b < 1024) return '$b B';
@@ -231,6 +232,7 @@ class _GalleryBodyState extends State<_GalleryBody> {
         DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors))),
         if (it.kind == 'image' && p != null && p.startsWith('http')) Image.network(p, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         if (it.kind == 'image' && p != null && !p.startsWith('http') && !kIsWeb) Image.file(File(p), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        if (it.kind == 'video' && p != null && p.startsWith('http')) _FrameThumb(p),
         if (it.kind != 'image' || p == null) Center(child: Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 30)),
         Positioned(
           left: 0,
@@ -330,9 +332,13 @@ class _MediaViewerState extends State<_MediaViewer> {
       final p = it.path ?? '';
       final c = p.startsWith('http') ? VideoPlayerController.networkUrl(Uri.parse(p)) : VideoPlayerController.file(File(p));
       vc = c;
+      c.addListener(() {
+        if (mounted) setState(() {});
+      });
       c.initialize().then((_) {
         if (!mounted) return;
         c.setLooping(true);
+        c.setVolume(1);
         c.play();
         setState(() {});
       }).catchError((_) {
@@ -357,22 +363,48 @@ class _MediaViewerState extends State<_MediaViewer> {
       return InteractiveViewer(minScale: 1, maxScale: 5, child: Center(child: img));
     }
     final c = vc;
-    if (failed) return const _Fail();
+    if (failed || (c != null && c.value.hasError)) return const _Fail();
     if (c == null || !c.value.isInitialized) return const Center(child: CircularProgressIndicator(color: Colors.white));
-    return GestureDetector(
-      onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
-      child: Stack(alignment: Alignment.center, children: [
-        Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c))),
-        if (!c.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 72),
-        Positioned(left: 16, right: 16, bottom: 28, child: VideoProgressIndicator(c, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Colors.white))),
-      ]),
-    );
+    // The picture is sized by hand, so it fills the screen as far as its own shape allows and never depends on how a parent hands out space.
+    return LayoutBuilder(builder: (context, box) {
+      final sz = c.value.size;
+      final ar = (sz.width > 0 && sz.height > 0) ? sz.width / sz.height : 9 / 16;
+      final w = (box.maxHeight * ar).clamp(0.0, box.maxWidth);
+      final h = w / ar;
+      final pos = c.value.position, dur = c.value.duration;
+      String mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
+        child: SizedBox(
+          width: box.maxWidth,
+          height: box.maxHeight,
+          child: Stack(children: [
+            Center(child: SizedBox(width: w, height: h, child: VideoPlayer(c))),
+            if (c.value.isBuffering) const Center(child: CircularProgressIndicator(color: Colors.white)) else if (!c.value.isPlaying) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 72)),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).padding.bottom + 20,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                VideoProgressIndicator(c, allowScrubbing: true, padding: const EdgeInsets.symmetric(vertical: 8), colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white30, backgroundColor: Colors.white12)),
+                Row(children: [
+                  Text(mmss(pos), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  const Spacer(),
+                  Text(mmss(dur), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(children: [
+        body: Stack(fit: StackFit.expand, children: [
           Positioned.fill(child: _body()),
           SafeArea(
             child: Padding(
@@ -392,4 +424,43 @@ class _Fail extends StatelessWidget {
   const _Fail();
   @override
   Widget build(BuildContext context) => const Center(child: Text("Couldn't open this file", style: TextStyle(color: Colors.white70)));
+}
+
+
+/// The first frame of a video, shown as its picture in the grid. Shows nothing (the blue tile stays) if the video cannot be read.
+class _FrameThumb extends StatefulWidget {
+  final String url;
+  const _FrameThumb(this.url);
+  @override
+  State<_FrameThumb> createState() => _FrameThumbState();
+}
+
+class _FrameThumbState extends State<_FrameThumb> {
+  VideoPlayerController? c;
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final ctl = VideoPlayerController.networkUrl(Uri.parse(widget.url), httpHeaders: testimonialMediaHeaders(widget.url));
+    c = ctl;
+    ctl.initialize().then((_) async {
+      await ctl.setVolume(0);
+      await ctl.seekTo(const Duration(milliseconds: 300));
+      if (mounted) setState(() => ready = true);
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctl = c;
+    if (!ready || ctl == null || !ctl.value.isInitialized) return const SizedBox.shrink();
+    return Positioned.fill(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: ctl.value.size.width, height: ctl.value.size.height, child: VideoPlayer(ctl))));
+  }
 }

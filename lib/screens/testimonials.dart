@@ -6,6 +6,7 @@ import '../motion.dart';
 import '../repo.dart';
 import '../shell.dart';
 import '../theme.dart';
+import 'testimonial_player.dart';
 import '../widgets.dart';
 import 'video_detail.dart';
 
@@ -188,6 +189,7 @@ class _TestimonialCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [v.hue, Color.lerp(v.hue, Colors.black, 0.6)!])),
             child: Stack(children: [
+              VideoPoster(v),
               Center(
                 child: Container(
                   width: 58,

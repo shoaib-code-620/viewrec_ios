@@ -4,6 +4,7 @@ import '../async_view.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../repo.dart';
+import '../identity.dart';
 import '../theme.dart';
 import '../web_data.dart';
 import '../widgets.dart';
@@ -132,7 +133,7 @@ class _BodyState extends State<_Body> {
   }
 
   Future<void> _copyPost(Video v) async {
-    await Clipboard.setData(ClipboardData(text: '"${v.quote}"\n\n- ${v.name}, customer of Hartley Roofing\n\nhttps://viewrec.com/t/${v.id}'));
+    await Clipboard.setData(ClipboardData(text: '"${v.quote}"\n\n- ${v.name}, customer of $myBusiness\n\nhttps://viewrec.com/t/${v.id}'));
     if (mounted) showMsg(context, 'Caption and link copied. Paste it where you post.');
   }
 

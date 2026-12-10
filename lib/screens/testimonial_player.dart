@@ -130,3 +130,66 @@ class _TestimonialPlayerState extends State<TestimonialPlayer> {
     );
   }
 }
+
+
+/// The picture behind a testimonial in a list: the website's thumbnail when it gives one, otherwise the first frame of the recording.
+/// Shows nothing (so the coloured card behind it stays) when neither can be loaded, and for voice-only recordings.
+class VideoPoster extends StatefulWidget {
+  final Video video;
+  const VideoPoster(this.video, {super.key});
+  @override
+  State<VideoPoster> createState() => _VideoPosterState();
+}
+
+class _VideoPosterState extends State<VideoPoster> {
+  VideoPlayerController? c;
+  bool useFrame = false;
+
+  String? get _thumb => testimonialMediaUrl(widget.video.thumbnailUrl);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_thumb == null) _loadFrame();
+  }
+
+  Future<void> _loadFrame() async {
+    final v = widget.video;
+    final url = testimonialMediaUrl(v.url);
+    if (url == null || v.mimeType.startsWith('audio')) return;
+    final ctl = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: testimonialMediaHeaders(url));
+    c = ctl;
+    try {
+      await ctl.initialize();
+      await ctl.setVolume(0);
+      await ctl.seekTo(const Duration(milliseconds: 300));
+      if (mounted) setState(() => useFrame = true);
+    } catch (_) {
+      // No picture: the coloured card stays.
+    }
+  }
+
+  @override
+  void dispose() {
+    c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _thumb;
+    if (t != null && !useFrame) {
+      return Positioned.fill(
+        child: Image.network(t, fit: BoxFit.cover, headers: testimonialMediaHeaders(t), errorBuilder: (_, __, ___) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && c == null) _loadFrame();
+          });
+          return const SizedBox.shrink();
+        }),
+      );
+    }
+    final ctl = c;
+    if (ctl == null || !ctl.value.isInitialized) return const SizedBox.shrink();
+    return Positioned.fill(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: ctl.value.size.width, height: ctl.value.size.height, child: VideoPlayer(ctl))));
+  }
+}

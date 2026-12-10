@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
+import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'caption_studio.dart';
@@ -210,7 +211,7 @@ class _MakerState extends State<_Maker> {
   /// Width over height of the preview for each format.
   static const ratios = [1.5, 1.5, 0.5625, 1.5, 1.0, 0.8, 0.5625, 1.78, 1.33];
   static const stepNames = ['Review', 'Style', 'Words', 'Post to'];
-  final vids = demoVideos();
+  List<Video> vids = demoVideos();
   final caption = TextEditingController(text: '“They turned up when they said they would…” Thank you for the kind words.');
   final chosen = <String>{'Facebook', 'Instagram'};
   final page = PageController();
@@ -221,6 +222,12 @@ class _MakerState extends State<_Maker> {
     super.initState();
     format = widget.format;
     style = widget.style;
+    repo.videos().then((l) {
+      if (mounted && l.isNotEmpty) setState(() {
+        vids = l;
+        source = 0;
+      });
+    }).catchError((_) {});
   }
 
   @override

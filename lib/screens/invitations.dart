@@ -70,6 +70,11 @@ class _InvitationsBodyState extends State<_InvitationsBody> {
           _count('$recorded', 'Recorded'),
         ]),
       ),
+      if (!usingMock)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(18, 12, 18, 0),
+          child: InfoBanner('This list shows invitations to people in your phonebook. Invitations sent by link, or to people who are not in the phonebook, are counted on Home but only listed on the website for now.', icon: Icons.info_outline_rounded),
+        ),
       const SizedBox(height: 14),
       Padding(
         padding: const EdgeInsets.only(left: 18),

@@ -78,9 +78,9 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Hartley Roofing', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: Colors.white, letterSpacing: -0.4)),
+                  Text(myBusiness, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: Colors.white, letterSpacing: -0.4)),
                   const SizedBox(height: 3),
-                  Text('Home & Trades · demo@viewrec.com', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w500)),
+                  Text([myCategory, myEmail].where((e) => e.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w500)),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -292,7 +292,7 @@ class BrandingScreen extends StatefulWidget {
 class _BrandingScreenState extends State<BrandingScreen> {
   int color = 0;
   bool logoOnInvites = true, thankYou = true;
-  final msg = TextEditingController(text: 'Hi {first_name}, thanks for choosing Hartley Roofing. Would you record a quick 2-minute video about how it went? {link}');
+  final msg = TextEditingController(text: 'Hi {first_name}, thanks for choosing $myBusiness. Would you record a quick 2-minute video about how it went? {link}');
   List<Color> get palette => [C.primary, C.green, C.blue, C.amber, C.rec];
 
   @override

@@ -31,6 +31,8 @@ The app now uses ONLY the website API. Nothing else is needed from the Render se
 7. **Automations**: the newer options and the activity log (`GET /automations/log`).
 8. **Logo upload**: `POST /profile/logo`.
 
+9. **Invitations list**: `GET /invitations` (today it answers 405; only POST exists). One row per invitation, including link-only ones and people not in the phonebook: `{ id, name, contact, channel, status: sent|opened|submitted|expired, createdAt, openedAt, remindersSent, remindersMax, link }`. Home already shows the website's count; the list screen needs this to match it.
+
 ## B. The mobile-only features now on the Render server (move them over)
 **Media (the Instagram-style part)**: `GET /feed`, `GET /stories`, `POST /stories/:groupId/seen`, `POST /posts` (upload), `DELETE /posts/:id`, likes and saves (`PUT` and `DELETE /posts/:id/like`, `/save`), comments (`GET` and `POST /posts/:id/comments`, `DELETE /comments/:id`), follow (`PUT` and `DELETE /accounts/:businessId/follow`), public profiles (`GET /profiles/:handle`, `/followers`, `/following`), reports (`POST /reports`), blocks (`GET /blocks`, `PUT` and `DELETE /blocks/:businessId`), and `GET /insights/media`.
 

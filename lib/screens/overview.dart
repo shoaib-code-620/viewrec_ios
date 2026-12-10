@@ -9,6 +9,7 @@ import '../motion.dart';
 import '../repo.dart';
 import '../shell.dart';
 import '../theme.dart';
+import 'testimonial_player.dart';
 import '../widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../entitlement.dart';
@@ -451,6 +452,16 @@ class _StoryCard extends StatelessWidget {
             boxShadow: [BoxShadow(color: video.hue.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 10))],
           ),
           child: Stack(children: [
+            if (!video.written)
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Stack(fit: StackFit.expand, children: [
+                    VideoPoster(video),
+                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)]))),
+                  ]),
+                ),
+              ),
             if (video.duration.isNotEmpty)
               Positioned(
                 top: 12,

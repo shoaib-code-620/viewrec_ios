@@ -4,9 +4,12 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../repo.dart';
 import '../data.dart';
+import '../identity.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'page_editors.dart';
+import 'testimonial_player.dart';
 import 'templates.dart';
 
 /// Review page, public directory listing, and website embeds.
@@ -76,11 +79,23 @@ class _ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<_ReviewPage> {
   bool live = PageDraft.live, showRatings = PageDraft.starRating, showVideo = true;
   String link = 'https://viewrec.com/r/demo';
+  List<Video> pub = [];
+  int total = 0;
+  double avg = 0;
 
   @override
   void initState() {
     super.initState();
     // The link and the QR code must be the same address, so both come from the business's own video link.
+    repo.videos().then((l) {
+      if (!mounted) return;
+      final ok = l.where((v) => v.status == 'published' || v.status == 'approved').toList();
+      setState(() {
+        pub = ok.take(2).toList();
+        total = ok.length;
+        avg = ok.isEmpty ? 0 : ok.map((v) => v.rating).reduce((a, b) => a + b) / ok.length;
+      });
+    }).catchError((_) {});
     repo.overview().then((o) {
       if (mounted && o.videoLink.isNotEmpty) setState(() => link = o.videoLink);
     }).catchError((_) {});
@@ -95,7 +110,7 @@ class _ReviewPageState extends State<_ReviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final vids = demoVideos().where((v) => v.status == 'published').take(2).toList();
+    final vids = pub;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _LinkBox(link),
       const SizedBox(height: 10),
@@ -120,11 +135,11 @@ class _ReviewPageState extends State<_ReviewPage> {
           Transform.translate(
             offset: const Offset(0, -28),
             child: Column(children: [
-              CircleAvatar(radius: 30, backgroundColor: C.surface2, child: Text('HR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: C.text))),
+              Avatar(myBusiness, size: 60),
               const SizedBox(height: 8),
-              const Text('Hartley Roofing', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(myBusiness, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Row(mainAxisSize: MainAxisSize.min, children: [Stars(5), SizedBox(width: 6), Muted('5.0 · 7 testimonials', size: 12.5)]),
+              Row(mainAxisSize: MainAxisSize.min, children: [Stars(avg.round()), const SizedBox(width: 6), Muted('${avg.toStringAsFixed(1)} · $total testimonials', size: 12.5)]),
               const SizedBox(height: 14),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -135,7 +150,7 @@ class _ReviewPageState extends State<_ReviewPage> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(rMd)),
                       child: Row(children: [
-                        SizedBox(width: 72, child: VideoThumb(hue: v.hue, height: 56)),
+                        SizedBox(width: 72, height: 56, child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Stack(children: [VideoThumb(hue: v.hue, height: 56), VideoPoster(v)]))),
                         const SizedBox(width: 12),
                         Expanded(child: Text('“${v.quote}”', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.35))),
                       ]),
