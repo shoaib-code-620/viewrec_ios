@@ -2,6 +2,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
 import '../async_view.dart';
 import '../liquid_widgets.dart';
@@ -9,6 +12,7 @@ import '../motion.dart';
 import '../theme.dart';
 import '../web_data.dart';
 import '../widgets.dart';
+import 'create_content.dart';
 
 String fmtBytes(int b) {
   if (b < 1024) return '$b B';
@@ -120,6 +124,28 @@ class _GalleryBodyState extends State<_GalleryBody> {
     );
   }
 
+  /// Opens a picture or video full screen. A document opens in the phone's own viewer. Manage (move, delete) is inside.
+  Future<void> _view(GalleryItem it) async {
+    final p = it.path ?? '';
+    if (it.kind == 'document') {
+      final u = Uri.tryParse(p);
+      if (u != null && u.scheme.startsWith('http')) {
+        if (!await launchUrl(u, mode: LaunchMode.externalApplication) && mounted) showMsg(context, "Couldn't open the file");
+      } else {
+        showMsg(context, 'This document is stored on this phone. Use Manage to move or delete it.');
+        _open(it);
+      }
+      return;
+    }
+    if (p.isEmpty) {
+      showMsg(context, 'This file has no preview yet');
+      _open(it);
+      return;
+    }
+    final manage = await Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _MediaViewer(item: it)));
+    if (manage == true && mounted) _open(it);
+  }
+
   void _open(GalleryItem it) {
     showSheet(
       context,
@@ -135,6 +161,26 @@ class _GalleryBodyState extends State<_GalleryBody> {
           for (final f in folders) AppChip(f.name, active: it.folderId == f.id, onTap: () => _move(it, f.id)),
         ]),
         const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: AppButton('Download', icon: Icons.download_rounded, small: true, style: BtnStyle.ghost, onTap: () async {
+            final u = Uri.tryParse(it.path ?? '');
+            if (u == null || !u.hasScheme || !u.scheme.startsWith('http')) return showMsg(context, 'This file is already on this phone');
+            if (!await launchUrl(u, mode: LaunchMode.externalApplication) && mounted) showMsg(context, "Couldn't open the file");
+          })),
+          const SizedBox(width: 8),
+          Expanded(child: AppButton('Copy link', icon: Icons.link_rounded, small: true, style: BtnStyle.ghost, onTap: () {
+            final l = it.path ?? '';
+            if (!l.startsWith('http')) return showMsg(context, 'This file has no link yet');
+            Clipboard.setData(ClipboardData(text: l));
+            showMsg(context, 'Link copied');
+          })),
+        ]),
+        const SizedBox(height: 8),
+        AppButton('Post to social media', icon: Icons.ios_share_rounded, small: true, onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(body: CreateContentScreen())));
+        }),
+        const SizedBox(height: 8),
         AppButton('Delete', icon: Icons.delete_outline_rounded, small: true, style: BtnStyle.danger, onTap: () async {
           Navigator.pop(context);
           setState(() => items.remove(it));
@@ -183,7 +229,8 @@ class _GalleryBodyState extends State<_GalleryBody> {
       borderRadius: BorderRadius.circular(16),
       child: Stack(fit: StackFit.expand, children: [
         DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors))),
-        if (it.kind == 'image' && p != null && !kIsWeb) Image.file(File(p), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        if (it.kind == 'image' && p != null && p.startsWith('http')) Image.network(p, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        if (it.kind == 'image' && p != null && !p.startsWith('http') && !kIsWeb) Image.file(File(p), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         if (it.kind != 'image' || p == null) Center(child: Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 30)),
         Positioned(
           left: 0,
@@ -254,10 +301,95 @@ class _GalleryBodyState extends State<_GalleryBody> {
                 hapticFeedbackOnStart: true,
                 feedback: Material(color: Colors.transparent, child: SizedBox(width: 96, height: 96, child: Transform.scale(scale: 1.06, child: _thumb(shown[i])))),
                 childWhenDragging: Opacity(opacity: 0.3, child: _thumb(shown[i])),
-                child: Pressable(onTap: () => _open(shown[i]), scale: 0.95, child: _thumb(shown[i])),
+                child: Pressable(onTap: () => _view(shown[i]), scale: 0.95, child: _thumb(shown[i])),
               ).reveal(context, 2 + i, 0.06),
           ],
         ),
     ]);
   }
+}
+
+
+/// Full-screen viewer: pinch to zoom a picture, tap to play or pause a video.
+class _MediaViewer extends StatefulWidget {
+  final GalleryItem item;
+  const _MediaViewer({required this.item});
+  @override
+  State<_MediaViewer> createState() => _MediaViewerState();
+}
+
+class _MediaViewerState extends State<_MediaViewer> {
+  VideoPlayerController? vc;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final it = widget.item;
+    if (it.kind == 'video') {
+      final p = it.path ?? '';
+      final c = p.startsWith('http') ? VideoPlayerController.networkUrl(Uri.parse(p)) : VideoPlayerController.file(File(p));
+      vc = c;
+      c.initialize().then((_) {
+        if (!mounted) return;
+        c.setLooping(true);
+        c.play();
+        setState(() {});
+      }).catchError((_) {
+        if (mounted) setState(() => failed = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    vc?.dispose();
+    super.dispose();
+  }
+
+  Widget _body() {
+    final it = widget.item;
+    final p = it.path ?? '';
+    if (it.kind == 'image') {
+      final img = p.startsWith('http')
+          ? Image.network(p, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const _Fail())
+          : Image.file(File(p), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const _Fail());
+      return InteractiveViewer(minScale: 1, maxScale: 5, child: Center(child: img));
+    }
+    final c = vc;
+    if (failed) return const _Fail();
+    if (c == null || !c.value.isInitialized) return const Center(child: CircularProgressIndicator(color: Colors.white));
+    return GestureDetector(
+      onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
+      child: Stack(alignment: Alignment.center, children: [
+        Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c))),
+        if (!c.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 72),
+        Positioned(left: 16, right: 16, bottom: 28, child: VideoProgressIndicator(c, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Colors.white))),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          Positioned.fill(child: _body()),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(children: [
+                IconButton(icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.pop(context)),
+                Expanded(child: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Manage', style: TextStyle(color: Colors.white))),
+              ]),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _Fail extends StatelessWidget {
+  const _Fail();
+  @override
+  Widget build(BuildContext context) => const Center(child: Text("Couldn't open this file", style: TextStyle(color: Colors.white70)));
 }

@@ -115,7 +115,10 @@ class BillingScreen extends StatelessWidget {
                   _Row('Billed to', b.hasCard ? b.cardLabel : 'No card yet'),
                   if (b.stopped && b.endsOn.isNotEmpty) _Row('Runs until', b.endsOn),
                   const SizedBox(height: 6),
-                  Muted(b.afterTrialNote, size: 13),
+                  if (b.status == 'trial' && !b.stopped)
+                    const Muted('Pay \$1 today and your 15 days run on Pro, with every feature switched on. That dollar is the whole charge for the 15 days. After them, Pro continues on the same card at \$149 a month. Move down to Standard or stop it at any time before then.', size: 13)
+                  else
+                    Muted(b.afterTrialNote, size: 13),
                 ]),
               ),
               const SectionHeader('Usage this month'),

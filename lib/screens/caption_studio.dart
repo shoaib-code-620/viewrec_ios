@@ -44,6 +44,9 @@ class _CaptionStudioScreenState extends State<CaptionStudioScreen> {
   final _topic = TextEditingController();
   final _script = TextEditingController();
   String tone = 'friendly';
+  int seconds = 30;
+  int speed = 1; // 0 slow, 1 normal, 2 fast
+  final slides = <String>[]; // picture paths
   bool writing = false, transcribing = false, exporting = false;
   double progress = 0;
 
@@ -140,7 +143,7 @@ class _CaptionStudioScreenState extends State<CaptionStudioScreen> {
     }
     setState(() => writing = true);
     try {
-      final s = await webRepo.writeScript(topic: _topic.text.trim(), tone: tone, business: business);
+      final s = await webRepo.writeScript(topic: _topic.text.trim(), tone: tone, business: business, seconds: seconds);
       if (mounted) setState(() => _script.text = s);
     } catch (e) {
       if (mounted) showMsg(context, "Couldn't write the script. Try again.");
@@ -149,33 +152,36 @@ class _CaptionStudioScreenState extends State<CaptionStudioScreen> {
     }
   }
 
+  Future<void> _addSlides() async {
+    final picked = await _picker.pickMultiImage(limit: 12);
+    if (picked.isNotEmpty && mounted) setState(() => slides.addAll(picked.map((x) => x.path)));
+  }
+
+  /// Cuts the script into sentences and makes one text slide of each. Pictures are only added by the user.
+  void _buildSlides() {
+    final parts = _script.text.split(RegExp(r'(?<=[.!?])\s+')).map((e) => e.trim()).where((e) => e.length > 3).toList();
+    if (parts.isEmpty) {
+      showMsg(context, 'Write or draft a script first');
+      return;
+    }
+    setState(() => slides
+      ..clear()
+      ..addAll(parts.take(8).map((e) => 'text:$e')));
+  }
+
   void _readThrough() {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog.fullscreen(
         backgroundColor: const Color(0xFF05070D),
-        child: SafeArea(
-          child: Column(children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(26, 40, 26, 20),
-                child: Text(_script.text, style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.5, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(children: [
-                Expanded(child: AppButton('Close', style: BtnStyle.ghost, onTap: () => Navigator.pop(ctx))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppButton('Open camera', icon: Icons.videocam_rounded, onTap: () {
-                    Navigator.pop(ctx);
-                    _record();
-                  }),
-                ),
-              ]),
-            ),
-          ]),
+        child: _Prompter(
+          script: _script.text,
+          speed: speed,
+          slides: slides,
+          onCamera: () {
+            Navigator.pop(ctx);
+            _record();
+          },
         ),
       ),
     );
@@ -500,11 +506,53 @@ class _CaptionStudioScreenState extends State<CaptionStudioScreen> {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Field('What is the video about?', controller: _topic, hint: 'Free roof inspections this month'),
           _seg<String>(const [('friendly', 'Friendly'), ('professional', 'Professional'), ('punchy', 'Short and punchy')], tone, (v) => setState(() => tone = v)),
+          const SizedBox(height: 8),
+          const Muted('Length', size: 12.5),
+          const SizedBox(height: 4),
+          _seg<int>(const [(30, '30 seconds'), (60, '1 minute'), (90, '90 seconds')], seconds, (v) => setState(() => seconds = v)),
           const SizedBox(height: 10),
           AppButton(writing ? 'Writing…' : 'Draft a script', icon: Icons.edit_note_rounded, small: true, loading: writing, onTap: writing ? null : _writeScript),
           const SizedBox(height: 14),
           Field('Your script', controller: _script, lines: 6, hint: 'Write your own, or let AI write it and change it here.', onChanged: (_) => setState(() {})),
-          if (_script.text.trim().isNotEmpty) AppButton('Read it while recording', icon: Icons.menu_book_rounded, small: true, style: BtnStyle.ghost, onTap: _readThrough),
+          if (_script.text.trim().isNotEmpty) ...[
+            const Muted('Teleprompter speed', size: 12.5),
+            const SizedBox(height: 4),
+            _seg<int>(const [(0, 'Slow'), (1, 'Normal'), (2, 'Fast')], speed, (v) => setState(() => speed = v)),
+            const SizedBox(height: 8),
+            AppButton('Read it while recording', icon: Icons.menu_book_rounded, small: true, style: BtnStyle.ghost, onTap: _readThrough),
+          ],
+          const SizedBox(height: 18),
+          const Text('Your presentation', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Muted('Add pictures as slides, or let AI build them from your script. Swipe through them next to the teleprompter.', size: 12.5),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: AppButton('Add pictures', icon: Icons.add_photo_alternate_rounded, small: true, style: BtnStyle.ghost, onTap: _addSlides)),
+            const SizedBox(width: 8),
+            Expanded(child: AppButton('Build with AI', icon: Icons.auto_awesome_rounded, small: true, style: BtnStyle.ghost, onTap: _buildSlides)),
+          ]),
+          if (slides.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 74,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: slides.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => Stack(children: [
+                  Container(
+                    width: 108,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border)),
+                    child: Text(slides[i].startsWith('text:') ? slides[i].substring(5) : 'Picture ${i + 1}', maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25)),
+                  ),
+                  Positioned(right: 0, top: 0, child: GestureDetector(onTap: () => setState(() => slides.removeAt(i)), child: Icon(Icons.cancel_rounded, size: 18, color: C.muted))),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Muted('${slides.length} slides', size: 12),
+          ],
         ]),
       );
 
@@ -817,6 +865,91 @@ class _LineEditorState extends State<_LineEditor> {
             },
             style: const TextStyle(fontSize: 15, height: 1.35),
             decoration: const InputDecoration(border: InputBorder.none, isDense: true, hintText: 'What is said here', contentPadding: EdgeInsets.fromLTRB(0, 6, 8, 6)),
+          ),
+        ]),
+      );
+}
+
+
+/// Full-screen teleprompter: the script moves up by itself at the chosen speed. Tap to pause. Slides sit above it when there are any.
+class _Prompter extends StatefulWidget {
+  final String script;
+  final int speed;
+  final List<String> slides;
+  final VoidCallback onCamera;
+  const _Prompter({required this.script, required this.speed, required this.slides, required this.onCamera});
+  @override
+  State<_Prompter> createState() => _PrompterState();
+}
+
+class _PrompterState extends State<_Prompter> {
+  final sc = ScrollController();
+  Timer? t;
+  bool playing = true;
+  late int speed = widget.speed;
+
+  @override
+  void initState() {
+    super.initState();
+    t = Timer.periodic(const Duration(milliseconds: 40), (_) {
+      if (!playing || !sc.hasClients) return;
+      final px = const [0.6, 1.2, 2.2][speed];
+      final max = sc.position.maxScrollExtent;
+      if (sc.offset < max) sc.jumpTo((sc.offset + px).clamp(0, max));
+    });
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    sc.dispose();
+    super.dispose();
+  }
+
+  Widget _slide(String s) => Container(
+        width: 150,
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+        child: s.startsWith('text:')
+            ? Text(s.substring(5), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3))
+            : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(s), fit: BoxFit.cover)),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Column(children: [
+          if (widget.slides.isNotEmpty)
+            SizedBox(height: 120, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(18, 12, 8, 0), children: [for (final s in widget.slides) _slide(s)])),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => playing = !playing),
+              child: SingleChildScrollView(
+                controller: sc,
+                padding: const EdgeInsets.fromLTRB(26, 40, 26, 300),
+                child: Text(widget.script, style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.5, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+            child: Row(children: [
+              for (final (i, l) in const ['Slow', 'Normal', 'Fast'].indexed)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(label: Text(l), selected: speed == i, onSelected: (_) => setState(() => speed = i)),
+                ),
+              const Spacer(),
+              IconButton(onPressed: () => setState(() => playing = !playing), icon: Icon(playing ? Icons.pause_circle_rounded : Icons.play_circle_rounded, color: Colors.white, size: 34)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            child: Row(children: [
+              Expanded(child: AppButton('Close', style: BtnStyle.ghost, onTap: () => Navigator.pop(context))),
+              const SizedBox(width: 10),
+              Expanded(child: AppButton('Open camera', icon: Icons.videocam_rounded, onTap: widget.onCamera)),
+            ]),
           ),
         ]),
       );

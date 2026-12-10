@@ -191,7 +191,7 @@ class _StartTrialScreenState extends State<StartTrialScreen> {
           const SizedBox(height: 16),
           const Field('Mobile number', hint: '+44 7700 900123', keyboard: TextInputType.phone),
           const Field('Best time to call', hint: 'Weekday mornings'),
-          const InfoBanner('\$1 starts your first 15 days of full Pro. After that it is \$49 / month on Standard.'),
+          const InfoBanner('\$1 starts your first 15 days of full Pro. After them, Pro continues at \$149 a month on the same card. Move down to Standard or stop any time before then.'),
           const SizedBox(height: 20),
           AppButton('Continue', onTap: () => setState(() => step = 2)),
         ],

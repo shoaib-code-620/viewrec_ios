@@ -472,6 +472,10 @@ class _PhonebookBodyState extends State<_PhonebookBody> {
                   key: _topKey,
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!usingMock) ...[
+            const InfoBanner('No SMS provider is connected yet. Email will go; SMS will only create the link.', icon: Icons.sms_failed_outlined),
+            const SizedBox(height: 10),
+          ],
           Row(children: [
             _segTile(_Seg.all, 'Everyone', count(_Seg.all)),
             _segTile(_Seg.notInvited, 'Not invited', count(_Seg.notInvited)),

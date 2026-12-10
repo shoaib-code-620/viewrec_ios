@@ -4,6 +4,7 @@ import '../data.dart';
 import '../repo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'support_chat.dart';
 
 class ConnectedAccountsScreen extends StatelessWidget {
   const ConnectedAccountsScreen({super.key});
@@ -24,6 +25,12 @@ class _AccountsBody extends StatefulWidget {
 }
 
 class _AccountsBodyState extends State<_AccountsBody> {
+  /// The API marks a link that stopped working with a value that says so (for example "Needs reconnecting" or "expired").
+  bool _stale(String id) {
+    final v = (connected[id] ?? '').toLowerCase();
+    return v.contains('reconnect') || v.contains('expired');
+  }
+
   late final Map<String, String> connected = Map.of(widget.initial);
   final busy = <String>{};
 
@@ -44,7 +51,9 @@ class _AccountsBodyState extends State<_AccountsBody> {
 
   void _toggle(Platform p) {
     final name = p.name.split(' ').first;
-    if (connected.containsKey(p.id)) {
+    if (_stale(p.id)) {
+      _run(p, () => repo.connectAccount(p.id), () => connected[p.id] = 'Connected', '$name reconnected');
+    } else if (connected.containsKey(p.id)) {
       showSheet(
         context,
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -81,7 +90,17 @@ class _AccountsBodyState extends State<_AccountsBody> {
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: widget.refresh,
         child: AppPage(children: [
-          const Muted('Link the places you want your testimonials to appear.'),
+          const Muted('Connect an account once, and an approved testimonial can be posted to it with one press. Nothing is ever posted on its own. You choose each one.'),
+          const SizedBox(height: 14),
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Stuck? Let our team set it up', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const SizedBox(height: 4),
+              const Muted('Chat with us live. We prepare the connection and you press Connect. We never ask for your password.', size: 13),
+              const SizedBox(height: 10),
+              AppButton('Help me connect', icon: Icons.support_agent_rounded, small: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(body: SupportChatScreen())))),
+            ]),
+          ),
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: StatCard(icon: Icons.link_rounded, label: 'Accounts linked', value: '${connected.length}')),
@@ -96,9 +115,9 @@ class _AccountsBodyState extends State<_AccountsBody> {
                 Tile(
                   icon: platforms[i].icon,
                   title: platforms[i].name,
-                  subtitle: connected[platforms[i].id] ?? 'Not connected',
+                  subtitle: _stale(platforms[i].id) ? 'Needs reconnecting' : (connected[platforms[i].id] ?? 'Not connected'),
                   divider: i < platforms.length - 1,
-                  iconColor: connected.containsKey(platforms[i].id) ? C.green : C.muted,
+                  iconColor: _stale(platforms[i].id) ? C.amber : (connected.containsKey(platforms[i].id) ? C.green : C.muted),
                   trailing: busy.contains(platforms[i].id)
                       ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                       : SizedBox(
@@ -110,7 +129,7 @@ class _AccountsBodyState extends State<_AccountsBody> {
                               foregroundColor: connected.containsKey(platforms[i].id) ? C.muted : C.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                             ),
-                            child: Text(connected.containsKey(platforms[i].id) ? 'Manage' : 'Connect', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                            child: Text(_stale(platforms[i].id) ? 'Reconnect' : (connected.containsKey(platforms[i].id) ? 'Manage' : 'Connect'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                           ),
                         ),
                 ),

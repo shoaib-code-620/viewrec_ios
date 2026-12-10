@@ -20,14 +20,30 @@ const _styles = [
   ('Sunny', [Color(0xFFFFE07A), Color(0xFFF2A100)]),
 ];
 
+/// Designs saved from the maker, kept for this session. They show under Drafts and scheduled.
+final _savedDesigns = <(String, String, String)>[];
+
+/// Blank-page sizes: (format index, name, where it is used).
+const _blank = [
+  (4, 'Square post', 'Instagram, Facebook'),
+  (5, 'Portrait post', 'Instagram 4:5'),
+  (6, 'Story / Reel', '9:16'),
+  (7, 'Landscape', 'Facebook, LinkedIn, X'),
+  (8, 'Google post', 'Business Profile'),
+];
+
 class _CreateContentScreenState extends State<CreateContentScreen> {
-  final drafts = <(String, String, String)>[
+  List<(String, String, String)> get drafts => [..._savedDesigns, ..._seedDrafts];
+  static const _seedDrafts = <(String, String, String)>[
     ('Priya Nair', 'Quote card · Instagram, Facebook', 'Draft'),
     ('Aisha Rahman', 'Video clip · YouTube', 'Scheduled · Tue 10:00'),
     ('Seasonal gutter check offer', 'Facebook', 'Draft'),
   ];
 
-  void _open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+  Future<void> _open(Widget w) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    if (mounted) setState(() {});
+  }
 
   Widget _tile(String title, String sub, IconData icon, List<Color> g, VoidCallback onTap, {bool wide = false}) => Pressable(
         onTap: onTap,
@@ -105,6 +121,30 @@ class _CreateContentScreenState extends State<CreateContentScreen> {
         Expanded(child: _tile('Carousel', 'Swipe through', Icons.view_carousel_rounded, const [Color(0xFF8CC3FF), Color(0xFF2F6FE0)], () => _open(const _Maker(format: 3)))),
       ]),
       const SizedBox(height: 26),
+      _rail('Start from a blank page'),
+      SizedBox(
+        height: 92,
+        child: ListView.separated(
+          clipBehavior: Clip.none,
+          scrollDirection: Axis.horizontal,
+          itemCount: _blank.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => Pressable(
+            onTap: () => _open(_Maker(format: _blank[i].$1)),
+            child: Container(
+              width: 128,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(22), border: Border.all(color: C.border)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(_blank[i].$2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(_blank[i].$3, maxLines: 2, style: TextStyle(fontSize: 11.5, color: C.muted, height: 1.2)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 22),
       _rail('Start from a template'),
       SizedBox(
         height: 150,
@@ -166,7 +206,9 @@ class _Maker extends StatefulWidget {
 }
 
 class _MakerState extends State<_Maker> {
-  static const formats = ['Quote card', 'Video clip', 'Story', 'Carousel'];
+  static const formats = ['Quote card', 'Video clip', 'Story', 'Carousel', 'Square post', 'Portrait post', 'Story / Reel', 'Landscape', 'Google post'];
+  /// Width over height of the preview for each format.
+  static const ratios = [1.5, 1.5, 0.5625, 1.5, 1.0, 0.8, 0.5625, 1.78, 1.33];
   static const stepNames = ['Review', 'Style', 'Words', 'Post to'];
   final vids = demoVideos();
   final caption = TextEditingController(text: '“They turned up when they said they would…” Thank you for the kind words.');
@@ -196,10 +238,11 @@ class _MakerState extends State<_Maker> {
   Widget _preview() {
     final g = _styles[style].$2;
     final v = vids[source];
-    return Container(
-      height: 230,
+    final r = ratios[format];
+    final h = r < 1 ? 250.0 : 230.0;
+    return Center(child: SizedBox(height: h, child: AspectRatio(aspectRatio: r, child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(r < 1 ? 12 : 22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(34),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g),
@@ -210,17 +253,16 @@ class _MakerState extends State<_Maker> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(999)),
-            child: Text(formats[format], style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            child: Text(formats[format], style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
           ),
-          const Spacer(),
-          Stars(v.rating),
+          if (r >= 1) ...[const Spacer(), Stars(v.rating)],
         ]),
         const Spacer(),
-        Text('“${v.quote}”', maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.4)),
+        Text('“${v.quote}”', maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: r < 1 ? 13 : 19, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.4)),
         const SizedBox(height: 10),
-        Text('${v.name} · ${v.job}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w700, fontSize: 13)),
+        Text('${v.name} · ${v.job}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w700, fontSize: r < 1 ? 11 : 13)),
       ]),
-    );
+    ))));
   }
 
   Widget _stepReview() => ListView(padding: const EdgeInsets.only(top: 6), children: [
@@ -353,7 +395,8 @@ class _MakerState extends State<_Maker> {
                 else ...[
                   Expanded(
                     child: AppButton('Save draft', style: BtnStyle.ghost, onTap: () {
-                      showMsg(context, 'Saved to drafts');
+                      _savedDesigns.insert(0, (vids[source].name, '${formats[format]} · ${chosen.join(', ')}', 'Draft'));
+                      showMsg(context, 'Saved to your designs');
                       Navigator.pop(context);
                     }),
                   ),

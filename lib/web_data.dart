@@ -281,7 +281,7 @@ abstract class WebRepo {
   /// Turn the speech in a recorded video into timed caption lines. [script] is the planned wording, if any.
   Future<List<CaptionLine>> transcribeVideo(String path, {required int durationMs, String script = ''});
   /// Write a short video script with AI. [tone] is friendly, professional or punchy.
-  Future<String> writeScript({required String topic, String tone = 'friendly', String business = ''});
+  Future<String> writeScript({required String topic, String tone = 'friendly', String business = '', int seconds = 30});
   Future<Bundle> saveBundle({String? id, required String name, required List<String> memberIds, String purpose = 'offer', String note = ''});
   Future<void> deleteBundle(String id);
   Future<void> sendBundle(String id, {required String subject, required String body});
@@ -467,7 +467,7 @@ class MockWebRepo implements WebRepo {
   }
 
   @override
-  Future<String> writeScript({required String topic, String tone = 'friendly', String business = ''}) async {
+  Future<String> writeScript({required String topic, String tone = 'friendly', String business = '', int seconds = 30}) async {
     final who = business.isEmpty ? 'our team' : business;
     final t = topic.trim().isEmpty ? 'what we do' : topic.trim();
     final text = switch (tone) {
@@ -475,7 +475,13 @@ class MockWebRepo implements WebRepo {
       'punchy' => 'Need $t? We have got you. Fast. Fair. Done right. Message $who today.',
       _ => 'Hello, this is $who. If you are thinking about $t, we can help. We keep things simple and honest, and we are easy to reach. Send us a message and we will get back to you.',
     };
-    return _w(text);
+    const more = [
+      ' We have helped many customers with @T, and they tell us the same thing: we turn up when we say we will.',
+      ' Every job starts with a clear quote, so you always know the price before we begin.',
+      ' If anything is not right, we come back and fix it, no questions asked.',
+    ];
+    final extra = seconds >= 90 ? 3 : (seconds >= 60 ? 2 : 0);
+    return _w(text + [for (var i = 0; i < extra; i++) more[i].replaceAll('\$T', t)].join());
   }
   @override
   Future<Bundle> saveBundle({String? id, required String name, required List<String> memberIds, String purpose = 'offer', String note = ''}) async {
@@ -898,8 +904,8 @@ class ApiWebRepo implements WebRepo {
   }
 
   @override
-  Future<String> writeScript({required String topic, String tone = 'friendly', String business = ''}) async {
-    final j = await _call('POST', '/api/v1/ai/script', {'topic': topic, 'tone': tone, 'business': business});
+  Future<String> writeScript({required String topic, String tone = 'friendly', String business = '', int seconds = 30}) async {
+    final j = await _call('POST', '/api/v1/ai/script', {'topic': topic, 'tone': tone, 'business': business, 'seconds': seconds});
     return (j is Map ? j['script'] : j).toString();
   }
   @override

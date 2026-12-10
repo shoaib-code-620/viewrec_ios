@@ -6,6 +6,8 @@ import '../repo.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'page_editors.dart';
+import 'templates.dart';
 
 /// Review page, public directory listing, and website embeds.
 class YourPagesScreen extends StatefulWidget {
@@ -20,11 +22,21 @@ class _YourPagesScreenState extends State<YourPagesScreen> {
   Widget build(BuildContext context) => AppPage(children: [
         const Muted('Where your customers find your proof: your review page, public listing and website.'),
         const SizedBox(height: 14),
-        Pills(const ['Review page', 'Public listing', 'Website embed'], tab, (i) => setState(() => tab = i)),
+        Pills(const ['Review page', 'What they are asked', 'Business page', 'Website embed'], tab, (i) => setState(() => tab = i)),
         const SizedBox(height: 14),
         if (tab == 0) const _ReviewPage(),
-        if (tab == 1) const _Listing(),
-        if (tab == 2) const _Embed(),
+        if (tab == 1)
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const H2('What they are asked'),
+              const SizedBox(height: 6),
+              const Muted('The questions your customer is guided through while recording. Pick a default or write your own.', size: 13),
+              const SizedBox(height: 12),
+              AppButton('Open review questions', icon: Icons.quiz_rounded, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(body: TemplatesScreen())))),
+            ]),
+          ),
+        if (tab == 2) const _Listing(),
+        if (tab == 3) const _Embed(),
         const SizedBox(height: 80),
       ]);
 }
@@ -62,7 +74,7 @@ class _ReviewPage extends StatefulWidget {
 }
 
 class _ReviewPageState extends State<_ReviewPage> {
-  bool live = true, showRatings = true, showVideo = true;
+  bool live = PageDraft.live, showRatings = PageDraft.starRating, showVideo = true;
   String link = 'https://viewrec.com/r/demo';
 
   @override
@@ -74,11 +86,26 @@ class _ReviewPageState extends State<_ReviewPage> {
     }).catchError((_) {});
   }
 
+  String get _msg => 'Hi, could you share a quick video review of your experience? It only takes a minute: $link';
+
+  Future<void> _share(BuildContext context, String url) async {
+    final u = Uri.parse(url);
+    if (!await launchUrl(u, mode: LaunchMode.externalApplication) && context.mounted) showMsg(context, "Couldn't open that app");
+  }
+
   @override
   Widget build(BuildContext context) {
     final vids = demoVideos().where((v) => v.status == 'published').take(2).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _LinkBox(link),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: AppButton('SMS', icon: Icons.sms_rounded, small: true, style: BtnStyle.ghost, onTap: () => _share(context, 'sms:?body=${Uri.encodeComponent(_msg)}'))),
+        const SizedBox(width: 8),
+        Expanded(child: AppButton('Email', icon: Icons.mail_rounded, small: true, style: BtnStyle.ghost, onTap: () => _share(context, 'mailto:?subject=${Uri.encodeComponent('Could you leave us a quick video review?')}&body=${Uri.encodeComponent(_msg)}'))),
+        const SizedBox(width: 8),
+        Expanded(child: AppButton('WhatsApp', icon: Icons.chat_rounded, small: true, style: BtnStyle.ghost, onTap: () => _share(context, 'https://wa.me/?text=${Uri.encodeComponent(_msg)}'))),
+      ]),
       const SizedBox(height: 14),
       AppCard(
         padding: EdgeInsets.zero,
@@ -122,16 +149,22 @@ class _ReviewPageState extends State<_ReviewPage> {
       const SectionHeader('Page settings'),
       AppCard(
         child: Column(children: [
-          SwitchTile('Page is live', live, (v) => setState(() => live = v)),
+          SwitchTile('Page is live', live, (v) => setState(() => live = PageDraft.live = v)),
           Divider(color: C.border),
-          SwitchTile('Show star ratings', showRatings, (v) => setState(() => showRatings = v)),
+          SwitchTile('Show star ratings', showRatings, (v) => setState(() => showRatings = PageDraft.starRating = v)),
           Divider(color: C.border),
           SwitchTile('Show video testimonials first', showVideo, (v) => setState(() => showVideo = v)),
         ]),
       ),
       const SizedBox(height: 14),
       Row(children: [
-        Expanded(child: AppButton('Edit page', icon: Icons.edit_rounded, small: true, onTap: () => showMsg(context, 'Page editor opens here'))),
+        Expanded(child: AppButton('Edit page', icon: Icons.edit_rounded, small: true, onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReviewPageEditor()));
+          if (mounted) setState(() {
+            live = PageDraft.live;
+            showRatings = PageDraft.starRating;
+          });
+        })),
         const SizedBox(width: 8),
         Expanded(child: AppButton('QR code', icon: Icons.qr_code_2_rounded, small: true, style: BtnStyle.ghost, onTap: () => _qr(context))),
       ]),
@@ -169,14 +202,14 @@ class _Listing extends StatefulWidget {
 }
 
 class _ListingState extends State<_Listing> {
-  bool listed = true, requests = true;
+  bool listed = PageDraft.listPublicly, requests = true;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const InfoBanner('Your free public listing lets customers find you in the ViewRec directory and send a request.', icon: Icons.travel_explore_rounded),
         const SizedBox(height: 14),
         AppCard(
           child: Column(children: [
-            SwitchTile('Listed in the directory', listed, (v) => setState(() => listed = v)),
+            SwitchTile('Listed in the directory', listed, (v) => setState(() => listed = PageDraft.listPublicly = v)),
             Divider(color: C.border),
             SwitchTile('Show "Request" button', requests, (v) => setState(() => requests = v), subtitle: 'Leads arrive under Leads and Requests'),
           ]),
@@ -184,14 +217,19 @@ class _ListingState extends State<_Listing> {
         const SizedBox(height: 14),
         AppCard(
           child: Column(children: [
-            const Tile(icon: Icons.category_rounded, title: 'Category', subtitle: 'Home & Trades'),
-            const Tile(icon: Icons.place_rounded, title: 'Service area', subtitle: 'Greater Manchester · 25 miles'),
-            const Tile(icon: Icons.schedule_rounded, title: 'Opening hours', subtitle: 'Mon–Fri 8:00–18:00'),
+            Tile(icon: Icons.category_rounded, title: 'Category', subtitle: PageDraft.category.isEmpty ? 'Not set' : PageDraft.category),
+            Tile(icon: Icons.place_rounded, title: 'Where to find you', subtitle: [PageDraft.city, PageDraft.country].where((e) => e.isNotEmpty).join(', ').isEmpty ? 'Not set' : [PageDraft.city, PageDraft.country].where((e) => e.isNotEmpty).join(', ')),
+            Tile(icon: Icons.info_outline_rounded, title: 'One line', subtitle: PageDraft.oneLine.isEmpty ? 'Not set' : PageDraft.oneLine),
             Tile(icon: Icons.workspace_premium_rounded, title: 'Pro badge', subtitle: 'Shown on Pro and above', iconColor: C.amber, divider: false, onTap: () => showMsg(context, 'The Pro badge appears on your public page automatically')),
           ]),
         ),
         const SizedBox(height: 14),
-        AppButton('Edit listing', icon: Icons.edit_rounded, onTap: () => showMsg(context, 'Listing editor opens here')),
+        AppButton('Edit listing', icon: Icons.edit_rounded, onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessPageEditor()));
+          if (mounted) setState(() {
+            listed = PageDraft.listPublicly;
+          });
+        }),
       ]);
 }
 
