@@ -9,7 +9,7 @@
             <data android:scheme="tel"/>
         </intent>
     </queries>
-    <application android:usesCleartextTraffic="true"
+    <application android:usesCleartextTraffic="false"
         android:label="ViewRec"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
