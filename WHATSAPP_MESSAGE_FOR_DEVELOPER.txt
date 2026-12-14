@@ -1,17 +1,18 @@
-Hi, we are getting the ViewRec mobile app ready for Google Play. The app is done, but it needs a few things added to the website backend (all under /api/v1, same sign-in as today). I'm sending you 3 files:
+Hi, this is the FINAL and complete requirements for the ViewRec mobile app (Google Play launch). Please use these files and ignore the earlier brief and my earlier message. If you already built something from the first version, keep it, just mark it done.
 
-1. DEVELOPER_BRIEF_FOR_CLAUDE.md - the full list, written so you can give it straight to your Claude inside the website backend repo
-2. MOBILE_API.md - exact request/response shapes
-3. BACKEND_HANDOFF.md - database tables and flows
+Files (4):
+1. DEVELOPER_BRIEF_FOR_CLAUDE.md  - the full requirements, in priority order (use this first)
+2. MOBILE_API.md  - exact request/response shapes
+3. BACKEND_HANDOFF.md  - database tables and flows (updated: section 7 now says Media is required)
+4. viewrec-render-server-reference.zip  - the temporary Render server, use it as reference for behaviour (it already has the Media tab, templates, bundles, embeds, team, security)
 
-What to do:
-- Put the 3 files in the website backend repo and tell your Claude: "Read DEVELOPER_BRIEF_FOR_CLAUDE.md and work through it in order."
-- Start with Priority 1 (account deletion, privacy/terms pages, Google/Apple sign-in, reviewer account). Google will reject the app without these.
-- Please keep a file API_STATUS.md updated, one row per item: exists / added / date / will not add.
-- Send me back: a staging URL with test accounts, the privacy/terms/account-deletion page links, and the status file.
+What to do: put the 4 files in the website backend repo and tell your Claude: "Read DEVELOPER_BRIEF_FOR_CLAUDE.md and work through it in order."
 
-If something can't be done, just mark it "will not add" and we will hide that screen in the app. We don't want to ship fake screens.
+Decisions already made by the owner: payments on both the website and inside the app (Google Play Billing), the Media tab stays in the app, and the app uses only the website API (Render is switched off).
 
-One question for the owner: should people pay inside the app (Google takes a cut) or only on the website? Please confirm, it decides what we build.
+Please send me:
+- A first reply with a date for each priority (even rough). We are already late.
+- A file API_STATUS.md in the repo, kept updated, one row per item.
+- A staging URL with test accounts as soon as Priority 1 and the Media endpoints are up.
 
-Please reply with a first status by tomorrow so I can plan. Thanks!
+If something can't be done, mark it "will not add" and we hide that screen. Thanks!

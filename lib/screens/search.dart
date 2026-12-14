@@ -44,7 +44,7 @@ Future<void> _sub(BuildContext c, String title, Widget w) => _push(c, SubPageShe
 
 /// Pages that are left out of search in the store build, because they are not connected to the website yet.
 const _hiddenTitles = {
-  'Admin control', 'Additional services', 'Media', 'Review templates', 'Review requests', 'Video settings', 'Verification', 'Referrals',
+  'Admin control', 'Additional services', 'Review templates', 'Review requests', 'Video settings', 'Verification', 'Referrals',
   'Investor dashboard', 'Marketing services', 'ViewRec Premium', 'LeadBeast', 'Team members', 'Security & devices', 'Switch business',
 };
 
@@ -213,7 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final requests = q.isEmpty ? <Lead>[] : leads.where((l) => _hit('${l.name} ${l.service} ${l.message}')).take(5).toList();
     final grp = q.isEmpty ? <Bundle>[] : groups.where((g) => _hit('${g.name} ${g.note}')).take(5).toList();
     final seen = <String>{};
-    final biz = q.isEmpty || launchMode ? <Reel>[] : reels.where((r) => _hit('${r.business} ${r.handle} ${r.category}') && seen.add(r.businessId)).take(5).toList();
+    final biz = q.isEmpty ? <Reel>[] : reels.where((r) => _hit('${r.business} ${r.handle} ${r.category}') && seen.add(r.businessId)).take(5).toList();
     final help = q.isEmpty ? <(String, String)>[] : HelpScreen.faqs.where((f) => _hit('${f.$1} ${f.$2}')).take(4).toList();
     final nothing = q.isNotEmpty && pages.isEmpty && people.isEmpty && reviews.isEmpty && requests.isEmpty && grp.isEmpty && biz.isEmpty && help.isEmpty;
 

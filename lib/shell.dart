@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -126,7 +125,7 @@ class ShellState extends State<Shell> {
   }
 
   /// Sections shown directly on the tab bar.
-  static List<int> get tabs => launchMode ? const [0, 1, 15] : const [0, 1, kMediaIndex];
+  static const tabs = [0, 1, kMediaIndex];
 
   late final List<Section> sections = [
     Section('Overview', 'Your proof at a glance', PIconsRegular.house, PIconsFill.house, C.primary, (s) => OverviewScreen(shell: s)),
@@ -164,7 +163,7 @@ class ShellState extends State<Shell> {
 
   /// Sections that are not shown at all in the store build (see [launchMode]): everything that is sample data, plus Admin control and Additional
   /// services, which hold only sample pages today.
-  static const hiddenInLaunch = {kMediaIndex, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
+  static const hiddenInLaunch = {11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26}; // the Media tab is not in this list: it stays, with its "Sample data" note, until its backend is on the website
   static bool isHidden(int i) => launchMode && hiddenInLaunch.contains(i);
 
   Widget _withSampleNote(Widget child, int i) {
@@ -190,7 +189,7 @@ class ShellState extends State<Shell> {
   Future<void> push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
   /// Which of the five bar slots the water droplet sits behind.
-  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, 15 when launchMode => 3, _ => 4 };
+  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, _ => 4 };
 
   String get _greeting {
     final h = DateTime.now().hour;
@@ -380,96 +379,65 @@ class ShellState extends State<Shell> {
     );
   }
 
-  /// The bar on the Media page, laid out like Instagram's: feed, explore, create, reels and your profile.
+  /// The bar on the Media page. It is the same liquid-glass bar as the rest of the app (the same bubble, labels and raised Create button), with the
+  /// Media places on it: feed, explore, create, reels and your profile.
   Widget _instaBar(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
-    Widget item(String label, Widget Function(bool on) icon, int tab, {VoidCallback? onTap}) {
-      final on = mediaTab == tab && tab != 2;
-      return Expanded(
-        child: Pressable(
-          scale: 0.86,
-          onTap: onTap ?? () => setState(() => mediaTab = tab),
-          child: Semantics(
-            label: label,
-            button: true,
-            selected: on,
-            child: SizedBox(
-              height: 58,
+    final slot = switch (mediaTab) { 0 => 0, 1 => 1, 3 => 4, _ => 0 };
+
+    Widget item(String label, Widget Function(bool sel) icon, bool sel, VoidCallback onTap, {String? semantic}) => Expanded(
+          child: Pressable(
+            onTap: onTap,
+            scale: 0.94,
+            child: Semantics(
+              label: semantic ?? label,
+              button: true,
+              selected: sel,
+              excludeSemantics: true,
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                AnimatedScale(
-                  scale: on ? 1.14 : 1,
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutBack,
-                  child: AnimatedSwitcher(duration: kFast, switchInCurve: Curves.easeOutBack, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: KeyedSubtree(key: ValueKey(on), child: icon(on))),
+                // The chosen icon floats up into the liquid bubble, as on the main bar.
+                AnimatedSlide(
+                  duration: const Duration(milliseconds: 900),
+                  curve: Curves.easeInOutCubic,
+                  offset: Offset(0, sel ? -0.7 : 0),
+                  child: SizedBox(width: 46, height: 30, child: Center(child: AnimatedSwitcher(duration: const Duration(milliseconds: 400), child: KeyedSubtree(key: ValueKey(sel), child: icon(sel))))),
                 ),
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: kMed,
-                  curve: kCurve,
-                  width: on ? 5 : 0,
-                  height: on ? 5 : 0,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7)])),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 500),
+                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 11, fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? C.primary : C.muted),
+                  child: Text(label),
                 ),
               ]),
             ),
           ),
-        ),
-      );
-    }
+        );
+
+    Widget glyph(IconData off, IconData on, bool sel) => Icon(sel ? on : off, size: sel ? 25 : 22, color: sel ? Colors.white : C.muted);
 
     return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
+      left: 14,
+      right: 14,
+      bottom: bottom + 4,
       child: _swap(
         visible: index == kMediaIndex,
-        // The icons rise in one after another, so the bar feels built rather than switched.
-        child: ClipRect(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            padding: EdgeInsets.only(bottom: bottom),
-            decoration: BoxDecoration(color: C.surface.withValues(alpha: C.dark ? 0.82 : 0.9), border: Border(top: BorderSide(color: C.border))),
-            child: Row(children: [
-              item('Feed', (on) => Icon(on ? Icons.home_rounded : Icons.home_outlined, size: 29, color: C.text), 0),
-              item('Explore', (on) => Icon(on ? Icons.explore_rounded : Icons.explore_outlined, size: 29, color: C.text), 1),
-              item(
-                'Create',
-                (on) => Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: const LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7)]),
-                    boxShadow: [BoxShadow(color: const Color(0xFFEE2A7B).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
-                  ),
-                  child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
-                ),
-                4,
-                onTap: () => showCreateSheet(context),
-              ),
-              item('Reels', (on) => Icon(Icons.movie_filter_outlined, size: 29, color: C.text), 2, onTap: _openReels),
-              item(
-                'Your profile',
-                (on) => Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: on ? null : const SweepGradient(colors: [Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7), Color(0xFFF9CE34)]),
-                    border: on ? Border.all(color: C.text, width: 2) : null,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: C.surface),
-                    child: Avatar(myBusiness, size: 24),
-                  ),
-                ),
-                3,
-              ),
-            ]),
+        child: LiquidNavBar(selected: slot, children: [
+          item('Feed', (sel) => glyph(Icons.home_outlined, Icons.home_rounded, sel), mediaTab == 0, () => setState(() => mediaTab = 0)),
+          item('Explore', (sel) => glyph(Icons.explore_outlined, Icons.explore_rounded, sel), mediaTab == 1, () => setState(() => mediaTab = 1)),
+          Expanded(child: Center(child: Semantics(label: 'Create', button: true, child: _centerButton(onTap: () => showCreateSheet(context))))),
+          item('Reels', (sel) => glyph(Icons.movie_filter_outlined, Icons.movie_filter_rounded, sel), false, _openReels),
+          item(
+            'Profile',
+            (sel) => Container(
+              padding: const EdgeInsets.all(1.5),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: sel ? Colors.white : C.muted, width: 1.4)),
+              child: Avatar(myBusiness, size: 20),
+            ),
+            mediaTab == 3,
+            () => setState(() => mediaTab = 3),
+            semantic: 'Your profile',
           ),
-        ),
-      ),
+        ]),
       ),
     );
   }
@@ -523,15 +491,15 @@ class ShellState extends State<Shell> {
           _tab(0, 'Home'),
           _tab(1, 'Reviews'),
           Expanded(child: Center(child: _centerButton())),
-          if (launchMode) _tab(15, 'Gallery') else _tab(kMediaIndex, 'Media'),
+          _tab(kMediaIndex, 'Media'),
           _tab(kMoreIndex, 'More'),
         ]),
       ),
     );
   }
 
-  Widget _centerButton() => Pressable(
-        onTap: _quickCreate,
+  Widget _centerButton({VoidCallback? onTap}) => Pressable(
+        onTap: onTap ?? _quickCreate,
         scale: 0.9,
         child: Transform.translate(
           offset: const Offset(0, -4),
@@ -706,7 +674,7 @@ class _MoreGridState extends State<_MoreGrid> {
           crossAxisSpacing: 12,
           childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.15 ? 0.9 : 1.02,
           children: [
-            for (final i in orders[g.$1]!.where((i) => !ShellState.isHidden(i) && !(launchMode && i == 15)))
+            for (final i in orders[g.$1]!.where((i) => !ShellState.isHidden(i)))
               ReorderItem(
                 key: ValueKey('more_$i'),
                 group: g.$1,

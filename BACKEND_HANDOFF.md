@@ -160,7 +160,7 @@ Ten accounts, `test01@viewrec.com` to `test10@viewrec.com`, password `password`,
 2. Review links, embeds, review requests, logo upload.
 3. Verification, referrals, templates, video settings, bundles, security.
 4. Automations extra fields, log and the scheduled runner.
-5. The Media tab last. It is the biggest, needs video and image storage, and the app already copes with it being absent.
+5. The Media tab. It is the biggest piece and needs video and image storage, so start it early and run it in parallel with the rest. **Update 14 Dec: Media is part of the Google Play launch (the tab stays in the app), so it is required, not optional. Disregard the old note that the app copes with it being absent. The order in `DEVELOPER_BRIEF_FOR_CLAUDE.md` replaces this section 7.**
 
 ---
 
