@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'app_features.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import './icons.dart';
@@ -85,9 +86,14 @@ class ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    AppFeatures.media.removeListener(_featuresChanged);
     businessName.removeListener(_nameChanged);
     _exitTimer?.cancel();
     super.dispose();
+  }
+
+  void _featuresChanged() {
+    if (mounted) setState(() {});
   }
 
   /// The numbers on the message icon and the bell, read again (after a request changes status, for example).
@@ -108,6 +114,8 @@ class ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _loadUnreadNotifications();
+    AppFeatures.media.addListener(_featuresChanged);
+    AppFeatures.load();
     businessName.addListener(_nameChanged);
     loadIdentity();
     GuideStore.load();
@@ -125,7 +133,7 @@ class ShellState extends State<Shell> {
   }
 
   /// Sections shown directly on the tab bar.
-  static const tabs = [0, 1, kMediaIndex];
+  static List<int> get tabs => mediaVisible ? const [0, 1, kMediaIndex] : const [0, 1, 15]; // Gallery takes the Media place while Media is off
 
   late final List<Section> sections = [
     Section('Overview', 'Your proof at a glance', PIconsRegular.house, PIconsFill.house, C.primary, (s) => OverviewScreen(shell: s)),
@@ -163,8 +171,9 @@ class ShellState extends State<Shell> {
 
   /// Sections that are not shown at all in the store build (see [launchMode]): everything that is sample data, plus Admin control and Additional
   /// services, which hold only sample pages today.
-  static const hiddenInLaunch = {11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26}; // the Media tab is not in this list: it stays, with its "Sample data" note, until its backend is on the website
-  static bool isHidden(int i) => launchMode && hiddenInLaunch.contains(i);
+  static const hiddenInLaunch = {11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
+  /// The Media tab follows the website's `features.media` flag (see [AppFeatures]); the rest are always hidden in the store build.
+  static bool isHidden(int i) => launchMode && (hiddenInLaunch.contains(i) || (i == kMediaIndex && !mediaVisible));
 
   Widget _withSampleNote(Widget child, int i) {
     if (!showSampleNotices || !_sampleOnly.contains(i) || (usingCompanion && companionSections.contains(i))) return child;
@@ -189,7 +198,7 @@ class ShellState extends State<Shell> {
   Future<void> push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
   /// Which of the five bar slots the water droplet sits behind.
-  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, _ => 4 };
+  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, 15 when !mediaVisible => 3, _ => 4 };
 
   String get _greeting {
     final h = DateTime.now().hour;
@@ -491,7 +500,7 @@ class ShellState extends State<Shell> {
           _tab(0, 'Home'),
           _tab(1, 'Reviews'),
           Expanded(child: Center(child: _centerButton())),
-          _tab(kMediaIndex, 'Media'),
+          if (mediaVisible) _tab(kMediaIndex, 'Media') else _tab(15, 'Gallery'),
           _tab(kMoreIndex, 'More'),
         ]),
       ),
@@ -674,7 +683,7 @@ class _MoreGridState extends State<_MoreGrid> {
           crossAxisSpacing: 12,
           childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.15 ? 0.9 : 1.02,
           children: [
-            for (final i in orders[g.$1]!.where((i) => !ShellState.isHidden(i)))
+            for (final i in orders[g.$1]!.where((i) => !ShellState.isHidden(i) && !(!mediaVisible && i == 15)))
               ReorderItem(
                 key: ValueKey('more_$i'),
                 group: g.$1,

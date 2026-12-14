@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -84,17 +83,18 @@ class SignInScreen extends StatelessWidget {
                           )
                         : const SizedBox.shrink(),
                   ),
-                  _ProviderButton(
-                    key: const ValueKey('signin_google'),
-                    label: 'Continue with Google',
-                    leading: const _GoogleG(),
-                    background: C.dark ? C.surface : Colors.white,
-                    foreground: C.text,
-                    border: C.border,
-                    onTap: () => _social(context, 'Google'),
-                  ),
-                  // Apple sign-in belongs to iPhones. The store build for Android leaves it out.
-                  if (!(launchMode && defaultTargetPlatform == TargetPlatform.android)) ...[
+                  // Google and Apple sign-in are not connected on the website yet, so the store build leaves them out. Email sign-in is the way in.
+                  if (!launchMode)
+                    _ProviderButton(
+                      key: const ValueKey('signin_google'),
+                      label: 'Continue with Google',
+                      leading: const _GoogleG(),
+                      background: C.dark ? C.surface : Colors.white,
+                      foreground: C.text,
+                      border: C.border,
+                      onTap: () => _social(context, 'Google'),
+                    ),
+                  if (!launchMode) ...[
                     const SizedBox(height: 12),
                     _ProviderButton(
                       key: const ValueKey('signin_apple'),

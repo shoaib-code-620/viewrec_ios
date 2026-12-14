@@ -1,3 +1,4 @@
+import '../app_features.dart';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -258,7 +259,7 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
           onPageChanged: _onPage,
           children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: _cameraCard()),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: _reelsCard()),
+            if (mediaVisible) Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: _reelsCard()),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: ClipRRect(
@@ -271,9 +272,9 @@ class _HomeHeroState extends State<HomeHero> with WidgetsBindingObserver, Ticker
       ),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < (mediaVisible ? 3 : 2); i++)
           Semantics(
-            label: const ['Camera', 'Your reels', 'Results'][i],
+            label: (mediaVisible ? const ['Camera', 'Your reels', 'Results'] : const ['Camera', 'Results'])[i],
             button: true,
             selected: page == i,
             child: GestureDetector(

@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../guide.dart';
 import '../shell.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../repo.dart';
 import 'sign_in.dart';
 
 void _enter(BuildContext context) {
@@ -15,6 +17,16 @@ void _enter(BuildContext context) {
 }
 
 /// The checklist on the welcome page: the three promises, and with "Read more" every step of how ViewRec works.
+/// "Get started". Accounts are created on the website only, so the store build opens its sign-up page in the browser. Other builds start the trial here.
+Future<void> _getStarted(BuildContext context) async {
+  if (!launchMode) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StartTrialScreen()));
+    return;
+  }
+  final ok = await launchUrl(Uri.parse('https://viewrec.com/reserve'), mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) showMsg(context, "Couldn't open the page. Visit viewrec.com in your browser.");
+}
+
 class _WelcomeChecklist extends StatefulWidget {
   final List<String> points;
   const _WelcomeChecklist({required this.points});
@@ -106,7 +118,7 @@ class WelcomeScreen extends StatelessWidget {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignInScreen())),
                 child: Text('Sign in', style: TextStyle(fontWeight: FontWeight.w800, color: C.primary)),
               ),
-              IntrinsicWidth(child: AppButton('Get started', small: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StartTrialScreen())))),
+              IntrinsicWidth(child: AppButton('Get started', small: true, onTap: () => _getStarted(context))),
             ]).reveal(context, 0),
             const SizedBox(height: 30),
             Align(
@@ -131,7 +143,7 @@ class WelcomeScreen extends StatelessWidget {
             const SizedBox(height: 28),
             const _WelcomeChecklist(points: points).reveal(context, 11, 0.15),
             const SizedBox(height: 18),
-            AppButton('Get started for \$1', icon: PIconsBold.arrowRight, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StartTrialScreen()))).reveal(context, 14),
+            AppButton(launchMode ? 'Get started' : 'Get started for \$1', icon: PIconsBold.arrowRight, onTap: () => _getStarted(context)).reveal(context, 14),
             const SizedBox(height: 12),
             AppButton('Sign in', style: BtnStyle.ghost, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignInScreen()))).reveal(context, 15),
           ]),
