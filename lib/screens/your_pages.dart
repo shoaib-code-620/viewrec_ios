@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../repo.dart';
 import '../data.dart';
 import '../identity.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'page_editors.dart';
