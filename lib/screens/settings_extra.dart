@@ -8,6 +8,7 @@ import '../motion.dart';
 import '../theme.dart';
 import '../web_data.dart';
 import '../widgets.dart';
+import '../sign_out.dart';
 import 'security.dart';
 
 /// Small saved-on-this-phone preferences for the Settings screens.
@@ -324,7 +325,7 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
       if (!mounted) return;
       showMsg(context, day == null ? 'Deletion requested. Your account closes in 30 days.' : 'Your account will be deleted on ${_day(day)}. Sign in before then to keep it.');
       // Every device is signed out at once, so go back to the sign-in screen.
-      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+      signOutToWelcome(context);
     } catch (e) {
       final m = e.toString().replaceFirst('Exception: ', '');
       if (mounted) showMsg(context, m.startsWith('Request failed') ? "Couldn't send the request. Check your password and try again, or ask us in Support." : m);

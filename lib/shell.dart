@@ -3,6 +3,7 @@ import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'app_features.dart';
+import 'sign_out.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import './icons.dart';
@@ -707,7 +708,7 @@ class _MoreGridState extends State<_MoreGrid> {
             iconColor: C.rec,
             title: 'Sign out',
             divider: false,
-            onTap: () => Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst),
+            onTap: () => signOutToWelcome(context),
           ),
         ]),
       ).reveal(context, n++, 0.06),

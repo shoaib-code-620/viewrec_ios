@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../identity.dart';
+import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'help.dart';
@@ -142,7 +143,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 24),
         Center(
           child: GestureDetector(
-            onTap: () => Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst),
+            onTap: () => signOutToWelcome(context),
             child: const Text('Sign out', style: TextStyle(color: C.rec, fontWeight: FontWeight.w700)),
           ),
         ),
