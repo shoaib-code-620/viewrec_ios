@@ -67,7 +67,7 @@ void showUpgrade(BuildContext context, Entitlement e, String feature, String lab
       const SizedBox(height: 14),
       Text(e.active ? '$label is on $need and above' : 'Your plan is not active', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18), textAlign: TextAlign.center),
       const SizedBox(height: 6),
-      Muted(launchMode ? (e.active ? 'This is not part of your current plan.' : 'Your plan is not active.') : e.active ? 'You are on ${e.status == 'trial' ? 'a trial' : e.plan}. Change your plan under Plan & billing to use this.' : 'Start or renew a plan under Plan & billing to keep using this.', size: 13.5, align: TextAlign.center),
+      Muted(hidePayments ? (e.active ? 'This is not part of your current plan.' : 'Your plan is not active.') : e.active ? 'You are on ${e.status == 'trial' ? 'a trial' : e.plan}. Change your plan under Plan & billing to use this.' : 'Start or renew a plan under Plan & billing to keep using this.', size: 13.5, align: TextAlign.center),
       const SizedBox(height: 18),
       AppButton('Got it', small: true, onTap: () => Navigator.pop(context)),
       const SizedBox(height: 4),
@@ -91,7 +91,7 @@ class EntitlementBanner extends StatelessWidget {
           final warn = !trial || e.trialDaysLeft <= 3;
           final color = warn ? C.rec : C.primary;
           final ends = e.trialEndsAt;
-          final text = launchMode
+          final text = hidePayments
               ? (trial ? (e.trialDaysLeft <= 0 ? 'Your trial has ended.' : 'Trial: ${e.trialDaysLeft} ${e.trialDaysLeft == 1 ? 'day' : 'days'} left.') : e.status == 'past_due' ? 'Your plan needs attention.' : 'Your plan is not active.')
               : trial
               ? (e.trialDaysLeft <= 0 ? 'Your trial has ended. Choose a plan to keep going.' : 'Trial: ${e.trialDaysLeft} ${e.trialDaysLeft == 1 ? 'day' : 'days'} left. You have Pro features until it ends.')

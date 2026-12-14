@@ -258,36 +258,76 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
     }
   }
 
+  DateTime? pending;
+
+  @override
+  void initState() {
+    super.initState();
+    webRepo.pendingDeletion().then((d) {
+      if (mounted) setState(() => pending = d);
+    }).catchError((_) {});
+  }
+
+  Future<void> _keep() async {
+    try {
+      await webRepo.keepAccount();
+      if (mounted) {
+        setState(() => pending = null);
+        showSuccess(context, 'Your account is kept. Nothing will be deleted.');
+      }
+    } catch (_) {
+      if (mounted) showMsg(context, "Couldn't cancel the deletion. Try again.");
+    }
+  }
+
+  static String _day(DateTime d) {
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final l = d.toLocal();
+    return '${l.day} ${m[l.month - 1]} ${l.year}';
+  }
+
   Future<void> _delete() async {
     final word = TextEditingController();
+    final pass = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          backgroundColor: C.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          title: const Text('Delete your account?', style: TextStyle(fontWeight: FontWeight.w800)),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('All your videos, customers and settings will be removed after 30 days. This cannot be undone. Type DELETE to confirm.', style: TextStyle(color: C.muted, height: 1.4)),
-            const SizedBox(height: 12),
-            TextField(controller: word, onChanged: (_) => set(() {}), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'DELETE')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep my account', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
-            TextButton(
-              onPressed: word.text.trim() == 'DELETE' ? () => Navigator.pop(ctx, true) : null,
-              child: Text('Delete', style: TextStyle(color: word.text.trim() == 'DELETE' ? C.rec : C.muted, fontWeight: FontWeight.w800)),
-            ),
-          ],
-        ),
+        builder: (ctx, set) {
+          final ready = word.text.trim() == 'DELETE' && pass.text.isNotEmpty;
+          return AlertDialog(
+            backgroundColor: C.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            title: const Text('Delete your account?', style: TextStyle(fontWeight: FontWeight.w800)),
+            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('All your videos, customers and settings will be removed after 30 days. You can change your mind in that time by signing in and tapping Keep my account. Type DELETE and your password to confirm.', style: TextStyle(color: C.muted, height: 1.4)),
+              const SizedBox(height: 12),
+              TextField(controller: word, onChanged: (_) => set(() {}), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'DELETE')),
+              const SizedBox(height: 8),
+              TextField(controller: pass, onChanged: (_) => set(() {}), obscureText: true, decoration: const InputDecoration(hintText: 'Your password')),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep my account', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
+              TextButton(
+                onPressed: ready ? () => Navigator.pop(ctx, true) : null,
+                child: Text('Delete', style: TextStyle(color: ready ? C.rec : C.muted, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
+        },
       ),
     );
+    final password = pass.text;
+    pass.clear();
     if (ok != true) return;
     try {
-      await webRepo.requestAccountDeletion();
-      if (mounted) showMsg(context, 'Deletion requested. Your account closes in 30 days. Email support to cancel.');
-    } catch (_) {
-      if (mounted) showMsg(context, "Couldn't send the request. Try again, or ask us in Support and we will close the account for you.");
+      final day = await webRepo.requestAccountDeletion(password: password);
+      if (!mounted) return;
+      showMsg(context, day == null ? 'Deletion requested. Your account closes in 30 days.' : 'Your account will be deleted on ${_day(day)}. Sign in before then to keep it.');
+      // Every device is signed out at once, so go back to the sign-in screen.
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    } catch (e) {
+      final m = e.toString().replaceFirst('Exception: ', '');
+      if (mounted) showMsg(context, m.startsWith('Request failed') ? "Couldn't send the request. Check your password and try again, or ask us in Support." : m);
     }
   }
 
@@ -303,6 +343,19 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
           ]),
         ),
         const SizedBox(height: 14),
+        if (pending != null) ...[
+          AppCard(
+            borderColor: C.amber.withValues(alpha: 0.6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const H2('Your account is closing'),
+              const SizedBox(height: 6),
+              Muted('Everything will be deleted on ${_day(pending!)}. Changed your mind?', size: 13.5),
+              const SizedBox(height: 14),
+              AppButton('Keep my account', icon: Icons.undo_rounded, onTap: _keep),
+            ]),
+          ),
+          const SizedBox(height: 14),
+        ],
         AppCard(
           borderColor: C.rec.withValues(alpha: 0.4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -311,6 +364,8 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
             const Muted('Removes your account, videos and customers. You have 30 days to change your mind.', size: 13.5),
             const SizedBox(height: 14),
             AppButton('Delete my account', icon: Icons.delete_forever_rounded, style: BtnStyle.danger, onTap: _delete),
+            const SizedBox(height: 8),
+            AppButton('Delete it on the website instead', icon: Icons.open_in_new_rounded, small: true, style: BtnStyle.ghost, onTap: () => openLegalPage(context, 'delete-account')),
           ]),
         ),
         const SizedBox(height: 14),

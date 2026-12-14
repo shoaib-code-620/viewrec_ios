@@ -225,9 +225,9 @@ class VideoSettings {
 }
 
 class EmbedItem {
-  final String id, name, layout, created; // layout: wall | carousel
+  final String id, name, layout, created; // layout: classic | spotlight | wall | reels | quote | bubbles | strip
   final int count;
-  /// Whether the website login has been sent to our team: 'none' or 'received'.
+  /// Kept for older data. The website no longer takes a hosting login.
   final String setup;
   const EmbedItem({required this.id, required this.name, required this.layout, required this.count, required this.created, this.setup = 'none'});
   factory EmbedItem.fromJson(Map<String, dynamic> j) => EmbedItem(id: '${j['id']}', name: j['name'] ?? '', layout: j['layout'] ?? 'wall', count: j['count'] ?? 0, created: j['created'] ?? '', setup: j['setup'] ?? 'none');
@@ -323,10 +323,9 @@ abstract class WebRepo {
   Future<void> saveVideoSettings(VideoSettings s);
 
   Future<List<EmbedItem>> embeds();
-  Future<EmbedItem> createEmbed({required String name, required String layout, required int count});
+  Future<EmbedItem> createEmbed({required String name, required String layout, required int count, String theme = 'auto', String colour = ''});
   Future<void> deleteEmbed(String id);
   /// Sends the website login to our team so they can put the embed on the site. The server keeps it encrypted and never returns it.
-  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''});
 
   // Support is a conversation like the Inbox: text, photos, files, voice notes, ticks, edit and delete.
   // You are the 'business' side and the ViewRec team is the 'customer' side, so the same message type is used.
@@ -344,7 +343,12 @@ abstract class WebRepo {
   Future<void> signOutOtherDevices();
   Future<void> changePassword({required String current, required String next});
   Future<void> requestDataExport();
-  Future<void> requestAccountDeletion();
+  /// Closes the account after 30 days. The website needs the word DELETE and the account password. Returns the day the data is removed.
+  Future<DateTime?> requestAccountDeletion({String password = ''});
+  /// The day a requested deletion happens, or null when none is pending.
+  Future<DateTime?> pendingDeletion();
+  /// Cancels a pending deletion.
+  Future<void> keepAccount();
 
   Future<List<Workspace>> workspaces();
   Future<void> switchWorkspace(String id);
@@ -668,7 +672,7 @@ class MockWebRepo implements WebRepo {
   @override
   Future<List<EmbedItem>> embeds() => _w(List.of(_embeds));
   @override
-  Future<EmbedItem> createEmbed({required String name, required String layout, required int count}) async {
+  Future<EmbedItem> createEmbed({required String name, required String layout, required int count, String theme = 'auto', String colour = ''}) async {
     final e = EmbedItem(id: _id().substring(6), name: name, layout: layout, count: count, created: 'just now');
     _embeds.insert(0, e);
     return _w(e);
@@ -680,15 +684,6 @@ class MockWebRepo implements WebRepo {
     await _w(null);
   }
 
-  @override
-  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) async {
-    final i = _embeds.indexWhere((e) => e.id == id);
-    if (i >= 0) {
-      final e = _embeds[i];
-      _embeds[i] = EmbedItem(id: e.id, name: e.name, layout: e.layout, count: e.count, created: e.created, setup: 'received');
-    }
-    await _w(null);
-  }
 
   // support chat
   final _support = <ThreadMessage>[
@@ -762,7 +757,11 @@ class MockWebRepo implements WebRepo {
   Future<void> requestDataExport() => _w(null);
 
   @override
-  Future<void> requestAccountDeletion() => _w(null);
+  Future<DateTime?> requestAccountDeletion({String password = ''}) => _w(DateTime.now().add(const Duration(days: 30)));
+  @override
+  Future<DateTime?> pendingDeletion() => _w(null);
+  @override
+  Future<void> keepAccount() => _w(null);
 
   @override
   Future<SecurityInfo> security() => _w(_sec);
@@ -987,13 +986,10 @@ class ApiWebRepo implements WebRepo {
   @override
   Future<List<EmbedItem>> embeds() async => _list(await _call('GET', '/api/v1/embeds'), EmbedItem.fromJson);
   @override
-  Future<EmbedItem> createEmbed({required String name, required String layout, required int count}) async =>
-      EmbedItem.fromJson(await _call('POST', '/api/v1/embeds', {'name': name, 'layout': layout, 'count': count}));
+  Future<EmbedItem> createEmbed({required String name, required String layout, required int count, String theme = 'auto', String colour = ''}) async =>
+      EmbedItem.fromJson(await _call('POST', '/api/v1/embeds', {'name': name, 'layout': layout, 'count': count, 'theme': theme, if (colour.isNotEmpty) 'colour': colour}));
   @override
   Future<void> deleteEmbed(String id) => _call('DELETE', '/api/v1/embeds/$id');
-  @override
-  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) =>
-      _call('POST', '/api/v1/embeds/$id/access', {'host': host, 'site': site, 'username': username, 'password': password, 'note': note});
 
   @override
   Future<List<ThreadMessage>> supportThread() async => _list(await _call('GET', '/api/v1/support/thread'), ThreadMessage.fromJson);
@@ -1027,7 +1023,19 @@ class ApiWebRepo implements WebRepo {
   @override
   Future<void> requestDataExport() => _call('POST', '/api/v1/account/export');
   @override
-  Future<void> requestAccountDeletion() => _call('POST', '/api/v1/account/delete');
+  Future<DateTime?> requestAccountDeletion({String password = ''}) async {
+    final r = await _call('DELETE', '/api/v1/account', {'confirm': 'DELETE', 'password': password});
+    return r is Map && r['deleteAfter'] != null ? DateTime.tryParse('${r['deleteAfter']}') : null;
+  }
+
+  @override
+  Future<DateTime?> pendingDeletion() async {
+    final r = await _call('GET', '/api/v1/me');
+    return r is Map && r['deleteAfter'] != null ? DateTime.tryParse('${r['deleteAfter']}') : null;
+  }
+
+  @override
+  Future<void> keepAccount() => _call('POST', '/api/v1/account/keep');
   @override
   Future<SecurityInfo> security() async => SecurityInfo.fromJson(await _call('GET', '/api/v1/security'));
   @override
@@ -1062,7 +1070,11 @@ class LiveWebRepo extends MockWebRepo {
 
   // Closing an account and exporting data must really reach the website. If it cannot, the screen says so instead of pretending it worked.
   @override
-  Future<void> requestAccountDeletion() => api.requestAccountDeletion();
+  Future<DateTime?> requestAccountDeletion({String password = ''}) => api.requestAccountDeletion(password: password);
+  @override
+  Future<DateTime?> pendingDeletion() => api.pendingDeletion();
+  @override
+  Future<void> keepAccount() => api.keepAccount();
   @override
   Future<void> requestDataExport() => api.requestDataExport();
 
@@ -1136,12 +1148,9 @@ class LiveWebRepo extends MockWebRepo {
   @override
   Future<List<EmbedItem>> embeds() => companion?.embeds() ?? super.embeds();
   @override
-  Future<EmbedItem> createEmbed({required String name, required String layout, required int count}) => companion?.createEmbed(name: name, layout: layout, count: count) ?? super.createEmbed(name: name, layout: layout, count: count);
+  Future<EmbedItem> createEmbed({required String name, required String layout, required int count, String theme = 'auto', String colour = ''}) => companion?.createEmbed(name: name, layout: layout, count: count, theme: theme, colour: colour) ?? super.createEmbed(name: name, layout: layout, count: count, theme: theme, colour: colour);
   @override
   Future<void> deleteEmbed(String id) => companion?.deleteEmbed(id) ?? super.deleteEmbed(id);
-  @override
-  Future<void> sendEmbedAccess(String id, {required String host, required String site, required String username, required String password, String note = ''}) =>
-      companion?.sendEmbedAccess(id, host: host, site: site, username: username, password: password, note: note) ?? super.sendEmbedAccess(id, host: host, site: site, username: username, password: password, note: note);
 
   @override
   Future<List<Workspace>> workspaces() => api.workspaces();

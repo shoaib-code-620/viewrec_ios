@@ -25,9 +25,8 @@ class _TeamBody extends StatefulWidget {
 
 class _TeamBodyState extends State<_TeamBody> {
   late final List<TeamMember> team = List.of(widget.initial);
-  final name = TextEditingController(), email = TextEditingController(), password = TextEditingController();
+  final name = TextEditingController(), email = TextEditingController();
   final access = <String, String>{for (final s in teamSections) s.$1: 'none'};
-  String method = 'invite';
   bool sending = false;
   String? error;
   static const seats = 10;
@@ -36,7 +35,6 @@ class _TeamBodyState extends State<_TeamBody> {
   void dispose() {
     name.dispose();
     email.dispose();
-    password.dispose();
     super.dispose();
   }
 
@@ -45,19 +43,17 @@ class _TeamBodyState extends State<_TeamBody> {
     if (name.text.trim().isEmpty) return setState(() => error = 'Add their name');
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())) return setState(() => error = 'Enter a valid email address');
     if (access.values.every((v) => v == 'none')) return setState(() => error = 'Tick at least one thing they can open');
-    if (method == 'password' && password.text.length < 8) return setState(() => error = 'A password needs at least 8 characters');
     setState(() {
       error = null;
       sending = true;
     });
     try {
-      final m = await webRepo.inviteTeamMember(name: name.text.trim(), email: email.text.trim(), access: Map.of(access), method: method, password: method == 'password' ? password.text : null);
+      final m = await webRepo.inviteTeamMember(name: name.text.trim(), email: email.text.trim(), access: Map.of(access), method: 'invite');
       if (!mounted) return;
       setState(() {
         team.add(m);
         name.clear();
         email.clear();
-        password.clear();
         for (final k in access.keys) {
           access[k] = 'none';
         }
@@ -200,27 +196,9 @@ class _TeamBodyState extends State<_TeamBody> {
         const SectionHeader('How they get in'),
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final o in const [('invite', 'Email them an invitation', 'They choose their own password from a link. Safest.'), ('password', 'Set a password for them', 'You choose it. It is emailed to them with the invitation.')])
-              Pressable(
-                onTap: () => setState(() => method = o.$1),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Padding(padding: const EdgeInsets.only(top: 2), child: Icon(method == o.$1 ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: method == o.$1 ? C.primary : C.muted, size: 22)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Muted(o.$3, size: 12.5),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
-            if (method == 'password') ...[
-              const SizedBox(height: 8),
-              Field('Password', controller: password, hint: 'At least 8 characters'),
-            ],
+            const Text('We email them an invitation', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Muted('They choose their own password from the link. You never set or see it.', size: 12.5),
+            const SizedBox(height: 8),
             if (error != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text(error!, style: TextStyle(color: C.rec, fontSize: 13))),
             const SizedBox(height: 8),
             AppButton(sending ? 'Sending…' : 'Send invitation', icon: Icons.send_rounded, loading: sending, onTap: sending ? null : _invite),

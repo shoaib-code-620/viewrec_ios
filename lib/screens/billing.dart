@@ -82,7 +82,7 @@ class BillingScreen extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   Text(b.plan, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                  if (!launchMode)
+                  if (!hidePayments)
                     Text.rich(TextSpan(text: plan.priceLabel, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800), children: [
                       if (!plan.custom) TextSpan(text: ' / month', style: TextStyle(fontSize: 13, color: C.muted, fontWeight: FontWeight.w600)),
                     ])),
@@ -101,7 +101,7 @@ class BillingScreen extends StatelessWidget {
                     ),
                   ],
                   // Prices, plan changes and card entry are left out of the store build until the payments route is settled.
-                  if (!launchMode) ...[
+                  if (!hidePayments) ...[
                     const SizedBox(height: 16),
                     AppButton('Change your plan', icon: Icons.swap_horiz_rounded, onTap: () async {
                       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PricingScreen()));
@@ -119,7 +119,7 @@ class BillingScreen extends StatelessWidget {
                   _Row('Billed to', b.hasCard ? b.cardLabel : (b.billingEmail.isNotEmpty ? b.billingEmail : 'No card yet')),
                   if (b.stopped && b.endsOn.isNotEmpty) _Row('Runs until', b.endsOn),
                   const SizedBox(height: 6),
-                  if (launchMode)
+                  if (hidePayments)
                     const Muted('Your plan and payments are managed on your ViewRec account.', size: 13)
                   else if (b.status == 'trial' && !b.stopped)
                     const Muted('Pay \$1 today and your 15 days run on Pro, with every feature switched on. That dollar is the whole charge for the 15 days. After them, Pro continues on the same card at \$149 a month. Move down to Standard or stop it at any time before then.', size: 13)
@@ -162,8 +162,8 @@ class BillingScreen extends StatelessWidget {
                           ),
                       ]),
               ),
-              if (!launchMode) const SectionHeader('Payment method'),
-              if (!launchMode)
+              if (!hidePayments) const SectionHeader('Payment method'),
+              if (!hidePayments)
               AppCard(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: Column(children: [
@@ -182,8 +182,8 @@ class BillingScreen extends StatelessWidget {
                   }),
                 ]),
               ),
-              if (!launchMode) const SizedBox(height: 18),
-              if (!launchMode)
+              if (!hidePayments) const SizedBox(height: 18),
+              if (!hidePayments)
               AppCard(
                 padding: const EdgeInsets.all(18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

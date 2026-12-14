@@ -136,6 +136,11 @@ const _mobileApiUrl = String.fromEnvironment('MOBILE_API_URL');
 const _launchFlag = bool.fromEnvironment('LAUNCH_MODE');
 bool get launchMode => !usingMock && _launchFlag;
 
+/// Whether prices, plan changes and the payment page are hidden in the store build. The owner decided the app takes payment (on the provider's page, in the browser), so this is off.
+/// Switch it on if Google Play asks for its own billing instead.
+const _hidePaymentsInStore = false;
+bool get hidePayments => launchMode && _hidePaymentsInStore;
+
 /// COMPANION_URL: our own server for the mobile-only features the live website does not have yet (the Media tab, review templates, verification,
 /// review links and requests, referrals, video settings and embeds). Everything the website has still comes from API_URL. The same sign-in token
 /// is sent to both, and the companion server checks it with the website, so there is no second login.

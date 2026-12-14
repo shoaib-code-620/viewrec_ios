@@ -30,7 +30,7 @@ void main() {
 
     // A keyboard about 330 logical pixels tall comes up.
     t.view.viewInsets = const FakeViewPadding(bottom: 660);
-    final password = find.byType(TextFormField).at(3);
+    final password = find.byType(TextFormField).at(0);
     await _settle(t);
     await t.ensureVisible(password); // the form scrolls inside the space left above the keyboard
     await _settle(t);
@@ -38,7 +38,7 @@ void main() {
     await _settle(t);
     final bottom = t.getRect(password).bottom;
     final keyboardTop = 1688 / 2 - 330;
-    expect(bottom, lessThanOrEqualTo(keyboardTop), reason: 'the password field sits above the keyboard');
+    expect(bottom, lessThanOrEqualTo(keyboardTop), reason: 'the name field sits above the keyboard');
 
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 1));
