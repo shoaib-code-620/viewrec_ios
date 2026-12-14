@@ -504,22 +504,6 @@ class _Rings extends CustomPainter {
     if (rx > 0 && ry > 0) {
       final ring = Rect.fromCenter(center: c, width: rx * 2, height: ry * 2);
       canvas.drawOval(ring, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.8..color = color.withValues(alpha: 0.08));
-      // A soft light that travels round the ring with the icons: a bright head and a long fading tail.
-      canvas.drawOval(
-        ring,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..strokeCap = StrokeCap.round
-          ..shader = SweepGradient(colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.5)], stops: const [0.5, 1.0], transform: GradientRotation(orbit - 0.25)).createShader(ring),
-      );
-    }
-    final max = math.min(size.width, size.height) * 0.5;
-    // Two soft rings drift outward, one every seven seconds, and fade as they go.
-    for (var i = 0; i < 2; i++) {
-      final p = (t * 2 + i / 2) % 1.0;
-      final e = Curves.easeOut.transform(p);
-      canvas.drawCircle(c, 40 + e * (max - 40), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.1..color = color.withValues(alpha: (1 - p) * (1 - p) * 0.15));
     }
   }
 
