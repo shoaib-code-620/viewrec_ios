@@ -25,4 +25,6 @@ class AppFeatures {
 }
 
 /// Whether the Media tab, its Home card and its search results are shown.
-bool get mediaVisible => !launchMode || AppFeatures.media.value;
+/// For now the Media tab is always shown (the owner wants it in the app while its backend is built). When it should follow the website's switch
+/// instead, change this to `!launchMode || AppFeatures.media.value`.
+bool get mediaVisible => true;

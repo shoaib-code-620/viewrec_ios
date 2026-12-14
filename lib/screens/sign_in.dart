@@ -276,7 +276,7 @@ class _Scene extends StatefulWidget {
 class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
 
-  static const _tile = 46.0;
+  static const _tile = 50.0;
 
   /// Where each icon is pushed away from its resting place, and how fast it is moving. Dragging sets the offset; letting go springs it back.
   final List<Offset> _off = List.filled(8, Offset.zero);
@@ -304,7 +304,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   /// How far round the ring the icons have travelled, in radians. One full turn takes about a minute, slow enough to feel calm.
   double _orbit = 0;
-  static const _turnSeconds = 64.0;
+  static const _turnSeconds = 44.0;
 
   /// The ring the icons ride on, around the play button.
   double get _rx => _box.width * 0.37;
@@ -387,7 +387,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
           final order = List<int>.generate(n, (i) => i)..sort((a, b) => math.sin(ang(a)).compareTo(math.sin(ang(b))));
           final ms = (_time * 1000).round();
           return Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary, _rx, _ry))),
+            Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary, _rx, _ry, _orbit))),
             for (final i in order)
               Builder(builder: (context) {
                 final k = _spots[i];
@@ -422,9 +422,9 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
                       setState(() => _pressed = null);
                     },
                     child: Opacity(
-                      opacity: ((0.6 + 0.4 * depth) * appear).clamp(0.0, 1.0),
+                      opacity: ((0.88 + 0.12 * depth) * appear).clamp(0.0, 1.0),
                       child: Transform.scale(
-                        scale: (0.84 + 0.16 * depth) * (0.9 + 0.1 * appear),
+                        scale: (0.9 + 0.1 * depth) * (0.9 + 0.1 * appear),
                         child: AnimatedScale(
                           scale: held ? 1.14 : 1,
                           duration: const Duration(milliseconds: 200),
@@ -478,15 +478,16 @@ class _AccountBubble extends StatelessWidget {
   const _AccountBubble({required this.icon, required this.color});
   @override
   Widget build(BuildContext context) => Container(
-        width: 46,
-        height: 46,
+        width: 50,
+        height: 50,
         decoration: BoxDecoration(
-          color: C.dark ? Colors.white.withValues(alpha: 0.07) : Colors.white.withValues(alpha: 0.78),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: C.dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.9)),
-          boxShadow: C.dark ? null : [BoxShadow(color: C.primary.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 6))],
+          color: C.dark ? Colors.white.withValues(alpha: 0.09) : Colors.white.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: C.dark ? Colors.white.withValues(alpha: 0.16) : Colors.white),
+          // A soft glow in the account's own colour under each tile, so the ring reads as alive and not as grey boxes.
+          boxShadow: [BoxShadow(color: color.withValues(alpha: C.dark ? 0.22 : 0.2), blurRadius: 18, offset: const Offset(0, 7))],
         ),
-        child: Icon(icon, size: 24, color: color == const Color(0xFF111111) && C.dark ? Colors.white : color),
+        child: Icon(icon, size: 26, color: color == const Color(0xFF111111) && C.dark ? Colors.white : color),
       );
 }
 
@@ -494,12 +495,25 @@ class _Rings extends CustomPainter {
   final double t;
   final Color color;
   final double rx, ry;
-  _Rings(this.t, this.color, [this.rx = 0, this.ry = 0]);
+  final double orbit;
+  _Rings(this.t, this.color, [this.rx = 0, this.ry = 0, this.orbit = 0]);
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     // The path the icons travel along, drawn very faintly.
-    if (rx > 0 && ry > 0) canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), Paint()..style = PaintingStyle.stroke..strokeWidth = 0.8..color = color.withValues(alpha: 0.07));
+    if (rx > 0 && ry > 0) {
+      final ring = Rect.fromCenter(center: c, width: rx * 2, height: ry * 2);
+      canvas.drawOval(ring, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.8..color = color.withValues(alpha: 0.08));
+      // A soft light that travels round the ring with the icons: a bright head and a long fading tail.
+      canvas.drawOval(
+        ring,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..shader = SweepGradient(colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.5)], stops: const [0.5, 1.0], transform: GradientRotation(orbit - 0.25)).createShader(ring),
+      );
+    }
     final max = math.min(size.width, size.height) * 0.5;
     // Two soft rings drift outward, one every seven seconds, and fade as they go.
     for (var i = 0; i < 2; i++) {
@@ -510,5 +524,5 @@ class _Rings extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rings o) => o.t != t || o.color != color || o.rx != rx || o.ry != ry;
+  bool shouldRepaint(_Rings o) => o.t != t || o.color != color || o.rx != rx || o.ry != ry || o.orbit != orbit;
 }
