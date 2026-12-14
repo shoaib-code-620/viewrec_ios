@@ -307,8 +307,8 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   static const _turnSeconds = 44.0;
 
   /// The ring the icons ride on, around the play button.
-  double get _rx => _box.width * 0.37;
-  double get _ry => math.min(_box.height * 0.40, _box.width * 0.45);
+  double get _rx => math.min(_box.width * 0.37, _box.height * 0.40);
+  double get _ry => _rx; // a true circle
 
   /// Where an icon is on the ring right now: they are spaced evenly and all travel together. An icon being touched or flung is pushed away from here and springs back to it.
   Offset _home(int i) {
