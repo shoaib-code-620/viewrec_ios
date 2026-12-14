@@ -19,7 +19,7 @@ class BillingTabs extends StatelessWidget {
   Widget build(BuildContext context) => TabbedSection(
         tabs: [
           ('Plan & billing', (_) => const BillingScreen()),
-          ('Refer and earn', (_) => const ReferralHubScreen()),
+          if (!launchMode) ('Refer and earn', (_) => const ReferralHubScreen()),
         ],
       );
 }

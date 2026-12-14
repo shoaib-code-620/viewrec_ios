@@ -99,8 +99,8 @@ class SettingsScreen extends StatelessWidget {
           child: Column(children: [
             Tile(icon: Icons.storefront_rounded, title: 'Business profile', subtitle: 'Name, category, contact details', onTap: () => _go(context, const BusinessProfileScreen())),
             Tile(icon: Icons.palette_rounded, title: 'Branding & invitations', subtitle: 'Logo, colours, message wording', onTap: () => _go(context, const BrandingScreen())),
-            Tile(icon: Icons.swap_horizontal_circle_rounded, title: 'Switch business', subtitle: 'Workspaces you belong to', onTap: () => _go(context, const SubPageShell(title: 'Workspaces', child: WorkspacesScreen()))),
-            Tile(icon: Icons.group_rounded, title: 'Team members', subtitle: '2 people', onTap: () => _go(context, const SubPageShell(title: 'Team & access', child: AdminScreen()))),
+            if (!launchMode) Tile(icon: Icons.swap_horizontal_circle_rounded, title: 'Switch business', subtitle: 'Workspaces you belong to', onTap: () => _go(context, const SubPageShell(title: 'Workspaces', child: WorkspacesScreen()))),
+            if (!launchMode) Tile(icon: Icons.group_rounded, title: 'Team members', subtitle: '2 people', onTap: () => _go(context, const SubPageShell(title: 'Team & access', child: AdminScreen()))),
             Tile(icon: Icons.block_rounded, title: 'Opt-out list', subtitle: '4 people will never be contacted again', divider: false, onTap: () => _go(context, const OptOutsScreen())),
           ]),
         ),

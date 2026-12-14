@@ -25,7 +25,8 @@ class _YourPagesScreenState extends State<YourPagesScreen> {
   Widget build(BuildContext context) => AppPage(children: [
         const Muted('Where your customers find your proof: your review page, public listing and website.'),
         const SizedBox(height: 14),
-        Pills(const ['Review page', 'What they are asked', 'Business page', 'Website embed'], tab, (i) => setState(() => tab = i)),
+        Pills(launchMode ? const ['Review page', 'Business page'] : const ['Review page', 'What they are asked', 'Business page', 'Website embed'],
+            launchMode ? (tab == 2 ? 1 : 0) : tab, (i) => setState(() => tab = launchMode ? (i == 1 ? 2 : 0) : i)),
         const SizedBox(height: 14),
         if (tab == 0) const _ReviewPage(),
         if (tab == 1)

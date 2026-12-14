@@ -19,7 +19,7 @@
 ---
 
 ## Priority 1: Google Play will reject the app without these
-1. **Delete my account.** `DELETE /account` (signed in; the request carries a confirmation text). Deletes or anonymises the person's data and signs out every device. Also a public web page where a person can request deletion (we need its URL for the Play listing).
+1. **Delete my account.** The app already calls `POST /api/v1/account/delete` (item A5 in `MOBILE_API.md`: schedule deletion in 30 days, owner only, answer 202) and `POST /api/v1/account/export` (A4). Please implement exactly those two, and make deletion sign out every device. Google also requires a public web page where a person can request deletion without the app: give us its URL.
 2. **Public legal pages.** A live Privacy Policy and Terms URL covering what we collect: name, email, phone, video, audio, customer lists, device push tokens. State how long data is kept after deletion.
 3. **Sign in with Google and Apple.** `POST /auth/google` and `POST /auth/apple`: the app sends the provider's ID token; the server verifies it and returns the same access and refresh tokens as email sign-in, creating the account if new. Report which Google client IDs are accepted. If this will not be built, say so (the app then removes the two buttons).
 4. **Email sign-in basics.** Password reset by email, email verification, and sign-up (`POST /auth/register` if missing). Report which of these exist today and their paths.
@@ -62,11 +62,14 @@ For each item: build it, or report "will not add" (the app then hides that scree
 3. Real SMS sending for invitations, or report that it is not available.
 4. Avatar recordings: accept a recording submitted with an `avatar` field (the app already sends it), so "Use an avatar" works end to end.
 
-## Priority 4: payments (the developer must ask the business owner; do not build until told)
-The app shows "$1 for 15 days, then $149 a month". Google may require in-app subscriptions to use Google Play Billing.
-- **Option A:** the app sells nothing; people pay on the website and the app only shows their plan. Needs nothing new beyond `GET /billing`.
-- **Option B:** sell in the app. Needs `POST /billing/play-purchase` (verify the purchase token with Google, activate the plan) and handling of renewals and cancellations.
-- Either way, if the app keeps an "Add a card" screen: `POST /billing/card-setup`, `POST /billing/card`, `DELETE /billing/card`, `GET /billing/checkout-link`, `GET /checkout/:ticket`.
+## Priority 4: payments (DECIDED: people can pay both on the website and inside the app)
+The app shows "$1 for 15 days, then $149 a month". Because the app sells subscriptions, Google requires Google Play Billing for the in-app purchase. Please build:
+1. `POST /billing/play-purchase` `{ productId, purchaseToken }`: verify the purchase with the Google Play Developer API, then activate or extend the plan on that business. Return the same body as `GET /billing`.
+2. A Google Play real-time developer notification endpoint (Pub/Sub push) that handles renewals, cancellations, grace periods, refunds and expiry, so the plan on the website always matches what Google says.
+3. A rule so one business never pays twice: if the plan is active through the website (Stripe or card), the app shows it as active, and the reverse.
+4. `GET /billing` must say where the plan is billed (`website` or `google_play`), so the app can send the person to the right place to manage or cancel.
+The mobile team will create the Play subscription products and tell you their ids (`std`, `pro`, `plus` monthly). You will need a Google Cloud service account with access to the Play Console; ask the business owner for this when the Play account exists.
+If the app keeps an "Add a card" screen: `POST /billing/card-setup`, `POST /billing/card`, `DELETE /billing/card`, `GET /billing/checkout-link`, `GET /checkout/:ticket`.
 
 ## Priority 5: keep it safe and running
 1. `GET /meta` returns `{ minAppVersion, latestAppVersion, features }`.

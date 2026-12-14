@@ -227,7 +227,7 @@ class _BodyState extends State<_Body> {
   @override
   Widget build(BuildContext context) {
     final haveReady = ready.isNotEmpty;
-    final verified = verification.status == 'verified';
+    final verified = launchMode || verification.status == 'verified'; // verification is not in the store build yet, so it does not hold publishing back
     final all = haveReady && verified && linked > 0;
     final kinds = <(String, String)>[
       ('website', 'Website / CMS'),
@@ -248,9 +248,9 @@ class _BodyState extends State<_Body> {
           ]),
           const SizedBox(height: 10),
           _step(1, 'Something to publish', haveReady ? '${ready.length} approved and ready' : 'Approve a testimonial first', haveReady),
-          _step(2, 'Your business verified', verified ? 'Checked and confirmed' : (verification.status == 'in_review' ? 'In review' : 'Not verified yet'), verified,
+          if (!launchMode) _step(2, 'Your business verified', verified ? 'Checked and confirmed' : (verification.status == 'in_review' ? 'In review' : 'Not verified yet'), verified,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubPageShell(title: 'Verification', child: VerificationScreen())))),
-          _step(3, 'An account connected', linked > 0 ? '$linked linked' : 'Connect a channel below', linked > 0),
+          _step(launchMode ? 2 : 3, 'An account connected', linked > 0 ? '$linked linked' : 'Connect a channel below', linked > 0),
         ]),
       ),
       const SectionHeader('Where it can go'),

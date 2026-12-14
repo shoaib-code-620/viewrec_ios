@@ -1,5 +1,7 @@
+import '../repo.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../fingerprint_tile.dart';
 import '../liquid_widgets.dart';
 import '../motion.dart';
@@ -198,6 +200,7 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
         ),
         const FingerprintTile(asCard: true),
         const SizedBox(height: 16),
+        if (!launchMode) ...[
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Tile(
@@ -208,6 +211,7 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubPageShell(title: 'Security', child: SecurityScreen()))),
           ),
         ),
+        ],
         const SizedBox(height: 60),
       ]);
 }
@@ -283,7 +287,7 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
       await webRepo.requestAccountDeletion();
       if (mounted) showMsg(context, 'Deletion requested. Your account closes in 30 days. Email support to cancel.');
     } catch (_) {
-      if (mounted) showMsg(context, "Couldn't send the request. Try again.");
+      if (mounted) showMsg(context, "Couldn't send the request. Try again, or ask us in Support and we will close the account for you.");
     }
   }
 
@@ -309,8 +313,22 @@ class _DataPrivacyScreenState extends State<DataPrivacyScreen> {
             AppButton('Delete my account', icon: Icons.delete_forever_rounded, style: BtnStyle.danger, onTap: _delete),
           ]),
         ),
+        const SizedBox(height: 14),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Column(children: [
+            Tile(icon: Icons.privacy_tip_outlined, title: 'Privacy Policy', subtitle: 'What we collect and why', onTap: () => openLegalPage(context, 'privacy')),
+            Tile(icon: Icons.description_outlined, title: 'Terms of Service', subtitle: 'The rules for using ViewRec', divider: false, onTap: () => openLegalPage(context, 'terms')),
+          ]),
+        ),
         const SizedBox(height: 60),
       ]);
+}
+
+/// Opens one of the website's public legal pages ('privacy' or 'terms') in the browser.
+Future<void> openLegalPage(BuildContext context, String page) async {
+  final ok = await launchUrl(Uri.parse('https://viewrec.com/$page'), mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) showMsg(context, "Couldn't open the page. Visit viewrec.com/$page in your browser.");
 }
 
 // ---------------------------------------------------------------- about

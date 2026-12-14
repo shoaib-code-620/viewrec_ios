@@ -1059,6 +1059,13 @@ final WebRepo webRepo = usingMock ? MockWebRepo() : (_webToolsApi ? ApiWebRepo(a
 /// publishing destinations, AI helpers and marketing email) are not on it yet, so they run on the sample data, as before.
 class LiveWebRepo extends MockWebRepo {
   final ApiWebRepo api;
+
+  // Closing an account and exporting data must really reach the website. If it cannot, the screen says so instead of pretending it worked.
+  @override
+  Future<void> requestAccountDeletion() => api.requestAccountDeletion();
+  @override
+  Future<void> requestDataExport() => api.requestDataExport();
+
   /// Our own server for the tools the website does not have yet. Null: those stay on sample data.
   final ApiWebRepo? companion;
   LiveWebRepo(this.api, {this.companion});

@@ -126,7 +126,7 @@ class ShellState extends State<Shell> {
   }
 
   /// Sections shown directly on the tab bar.
-  static const tabs = [0, 1, kMediaIndex];
+  static List<int> get tabs => launchMode ? const [0, 1, 15] : const [0, 1, kMediaIndex];
 
   late final List<Section> sections = [
     Section('Overview', 'Your proof at a glance', PIconsRegular.house, PIconsFill.house, C.primary, (s) => OverviewScreen(shell: s)),
@@ -162,6 +162,11 @@ class ShellState extends State<Shell> {
   /// The sections that run on sample data when the app is connected to the live website (it does not have them yet).
   static const _sampleOnly = {kMediaIndex, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
 
+  /// Sections that are not shown at all in the store build (see [launchMode]): everything that is sample data, plus Admin control and Additional
+  /// services, which hold only sample pages today.
+  static const hiddenInLaunch = {kMediaIndex, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26};
+  static bool isHidden(int i) => launchMode && hiddenInLaunch.contains(i);
+
   Widget _withSampleNote(Widget child, int i) {
     if (!showSampleNotices || !_sampleOnly.contains(i) || (usingCompanion && companionSections.contains(i))) return child;
     return Column(children: [
@@ -171,7 +176,7 @@ class ShellState extends State<Shell> {
   }
 
   void goTo(int i) {
-    if (i == index) return;
+    if (i == index || isHidden(i)) return;
     mediaTab = 0;
     HapticFeedback.selectionClick();
     setState(() {
@@ -185,7 +190,7 @@ class ShellState extends State<Shell> {
   Future<void> push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
   /// Which of the five bar slots the water droplet sits behind.
-  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, _ => 4 };
+  int get _slot => switch (index) { 0 => 0, 1 => 1, kMediaIndex => 3, 15 when launchMode => 3, _ => 4 };
 
   String get _greeting {
     final h = DateTime.now().hour;
@@ -518,7 +523,7 @@ class ShellState extends State<Shell> {
           _tab(0, 'Home'),
           _tab(1, 'Reviews'),
           Expanded(child: Center(child: _centerButton())),
-          _tab(kMediaIndex, 'Media'),
+          if (launchMode) _tab(15, 'Gallery') else _tab(kMediaIndex, 'Media'),
           _tab(kMoreIndex, 'More'),
         ]),
       ),
@@ -701,7 +706,7 @@ class _MoreGridState extends State<_MoreGrid> {
           crossAxisSpacing: 12,
           childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.15 ? 0.9 : 1.02,
           children: [
-            for (final i in orders[g.$1]!)
+            for (final i in orders[g.$1]!.where((i) => !ShellState.isHidden(i) && !(launchMode && i == 15)))
               ReorderItem(
                 key: ValueKey('more_$i'),
                 group: g.$1,

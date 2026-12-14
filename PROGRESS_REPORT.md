@@ -1,6 +1,32 @@
 # ViewRec progress report
 
-Last updated: 2 December 2026. Covers the mobile app (Flutter) and our stand-in backend (`viewrec-api`).
+Last updated: 14 December 2026. Covers the mobile app (Flutter) and our stand-in backend (`viewrec-api`).
+
+Work is now aimed at one goal: a Google Play release. The app uses only the website API (`https://viewrec.com/api/v1`); the Render server is no longer used and will be shut down once the website has the missing endpoints.
+
+## 10 to 14 December: moving to the website API and getting ready for Google Play
+
+**Website parity**
+- Compared the app with the signed-in website dashboard and closed the gaps: review page and business page editors, share buttons, "Help me connect", the reconnect state on accounts, script length (30/60/90 s), a self-scrolling teleprompter with slides, new post formats and saved designs, matching billing and trial wording.
+- The app now uses the website API only. The iOS build no longer points at the Render server.
+
+**Fixes found on a real phone**
+- Reviews, Home and Gallery now show real video pictures instead of plain colour; the gallery video viewer plays full screen; gallery files open.
+- Hard-coded "Hartley Roofing" replaced by the real business name; the invitations screen explains why it can list fewer than Home counts.
+- Sign-in animation made calmer and more refined (slower orbit, depth, softer tiles, lighter rings); its test no longer depends on the wall clock.
+
+**Play Store readiness**
+- Phase 2 (release): upload keystore created (kept outside the project, ignored by git), release signed with it, plain http turned off, version 1.0.0+1, code shrinking on, `.aab` builds and verifies.
+- Launch mode (`--dart-define=LAUNCH_MODE=true`): on live accounts it hides every screen that still runs on sample data (Media, templates, verification, review requests, embeds, referrals, video settings, security, team, marketing email, Additional services, Admin control), swaps the Media tab for Gallery, drops Apple sign-in on Android, and leaves them out of search.
+- Account deletion and data export now really call the website (before, they pretended to work on live accounts). Privacy Policy and Terms links added to sign-in and Data & privacy.
+- Play listing text, 512 px icon and feature graphic prepared in `play_store/`.
+- One brief for the website developer (`DEVELOPER_BRIEF_FOR_CLAUDE.md`) lists everything the app needs from the backend, in priority order. Payments decision: people can pay on the website and in the app (Google Play Billing), so the backend must verify Play purchases.
+
+**Still open**
+- Website endpoints from the other developer (see the brief and `API_STATUS.md` he will keep).
+- Test the shrunk store build on real phones, take store screenshots, create the Play developer account and Firebase project, wire Google Play Billing and Google sign-in in the app once the backend is ready.
+- The 26 November task list: several items still need decisions from the owner.
+- 472 app tests pass.
 
 ## Today, 1 December
 

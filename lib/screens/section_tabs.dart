@@ -1,3 +1,4 @@
+import '../repo.dart';
 import 'package:flutter/material.dart';
 import '../widgets.dart';
 import 'bundles.dart';
@@ -23,8 +24,8 @@ class PhonebookTabs extends StatelessWidget {
         tabs: [
           ('Your customers', (_) => const PhonebookScreen()),
           ('Invitations sent', (_) => const InvitationsScreen()),
-          ('Groups', (_) => const _GroupsTab()),
-          ('Calendar', (_) => const CalendarScreen()),
+          if (!launchMode) ('Groups', (_) => const _GroupsTab()),
+          if (!launchMode) ('Calendar', (_) => const CalendarScreen()),
         ],
       );
 }
@@ -69,7 +70,7 @@ class PublishingTabs extends StatelessWidget {
         tabs: [
           ('Where they go', (_) => const PublishingWhereScreen()),
           ('Queue & history', (_) => const PublishingScreen()),
-          ('On your website', (_) => const EmbedsScreen()),
+          if (!launchMode) ('On your website', (_) => const EmbedsScreen()),
         ],
       );
 }

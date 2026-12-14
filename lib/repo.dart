@@ -130,6 +130,12 @@ String get apiBaseUrl => _apiUrl;
 
 const _mobileApiUrl = String.fromEnvironment('MOBILE_API_URL');
 
+/// LAUNCH_MODE=true is for the store build. On a live account it hides every screen that still runs on sample data (the Media tab, templates,
+/// verification, embeds, team and the like) so a customer or a store reviewer never sees invented content. Each one comes back, one by one, as the
+/// website API gets its endpoint. Without the flag, the app shows everything, as it does in development and in tests.
+const _launchFlag = bool.fromEnvironment('LAUNCH_MODE');
+bool get launchMode => !usingMock && _launchFlag;
+
 /// COMPANION_URL: our own server for the mobile-only features the live website does not have yet (the Media tab, review templates, verification,
 /// review links and requests, referrals, video settings and embeds). Everything the website has still comes from API_URL. The same sign-in token
 /// is sent to both, and the companion server checks it with the website, so there is no second login.

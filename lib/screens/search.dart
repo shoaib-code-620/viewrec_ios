@@ -42,6 +42,12 @@ void _tab(ShellState s, int i) => s.goTo(i);
 Future<void> _push(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 Future<void> _sub(BuildContext c, String title, Widget w) => _push(c, SubPageShell(title: title, child: w));
 
+/// Pages that are left out of search in the store build, because they are not connected to the website yet.
+const _hiddenTitles = {
+  'Admin control', 'Additional services', 'Media', 'Review templates', 'Review requests', 'Video settings', 'Verification', 'Referrals',
+  'Investor dashboard', 'Marketing services', 'ViewRec Premium', 'LeadBeast', 'Team members', 'Security & devices', 'Switch business',
+};
+
 final _pages = <_Page>[
   _Page('Overview', 'Home', Icons.home_rounded, 'home dashboard stats checklist', (c, s) => _tab(s, 0)),
   _Page('Testimonials', 'Menu', Icons.format_quote_rounded, 'videos reviews approve customers recordings', (c, s) => _tab(s, 1)),
@@ -201,13 +207,13 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final shell = widget.shell;
-    final pages = _pages.map((p) => (p, _score(p))).where((e) => e.$2 > 0).toList()..sort((a, b) => b.$2 - a.$2);
+    final pages = _pages.where((p) => !launchMode || !_hiddenTitles.contains(p.title)).map((p) => (p, _score(p))).where((e) => e.$2 > 0).toList()..sort((a, b) => b.$2 - a.$2);
     final people = q.isEmpty ? <Customer>[] : customers.where((c) => _hit('${c.name} ${c.job} ${c.phone}')).take(5).toList();
     final reviews = q.isEmpty ? <Video>[] : videos.where((v) => _hit('${v.name} ${v.job} ${v.quote}')).take(5).toList();
     final requests = q.isEmpty ? <Lead>[] : leads.where((l) => _hit('${l.name} ${l.service} ${l.message}')).take(5).toList();
     final grp = q.isEmpty ? <Bundle>[] : groups.where((g) => _hit('${g.name} ${g.note}')).take(5).toList();
     final seen = <String>{};
-    final biz = q.isEmpty ? <Reel>[] : reels.where((r) => _hit('${r.business} ${r.handle} ${r.category}') && seen.add(r.businessId)).take(5).toList();
+    final biz = q.isEmpty || launchMode ? <Reel>[] : reels.where((r) => _hit('${r.business} ${r.handle} ${r.category}') && seen.add(r.businessId)).take(5).toList();
     final help = q.isEmpty ? <(String, String)>[] : HelpScreen.faqs.where((f) => _hit('${f.$1} ${f.$2}')).take(4).toList();
     final nothing = q.isNotEmpty && pages.isEmpty && people.isEmpty && reviews.isEmpty && requests.isEmpty && grp.isEmpty && biz.isEmpty && help.isEmpty;
 

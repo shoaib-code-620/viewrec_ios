@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../biometric.dart';
@@ -10,6 +12,7 @@ import '../guide.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'settings_extra.dart' show openLegalPage;
 
 void _enter(BuildContext context) {
   GuideStore.pendingTour = true; // the welcome tour shows once, on the first visit
@@ -90,15 +93,18 @@ class SignInScreen extends StatelessWidget {
                     border: C.border,
                     onTap: () => _social(context, 'Google'),
                   ),
-                  const SizedBox(height: 12),
-                  _ProviderButton(
-                    key: const ValueKey('signin_apple'),
-                    label: 'Continue with Apple',
-                    leading: Icon(Icons.apple, size: 24, color: C.dark ? Colors.black : Colors.white),
-                    background: C.dark ? Colors.white : Colors.black,
-                    foreground: C.dark ? Colors.black : Colors.white,
-                    onTap: () => _social(context, 'Apple'),
-                  ),
+                  // Apple sign-in belongs to iPhones. The store build for Android leaves it out.
+                  if (!(launchMode && defaultTargetPlatform == TargetPlatform.android)) ...[
+                    const SizedBox(height: 12),
+                    _ProviderButton(
+                      key: const ValueKey('signin_apple'),
+                      label: 'Continue with Apple',
+                      leading: Icon(Icons.apple, size: 24, color: C.dark ? Colors.black : Colors.white),
+                      background: C.dark ? Colors.white : Colors.black,
+                      foreground: C.dark ? Colors.black : Colors.white,
+                      onTap: () => _social(context, 'Apple'),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   _ProviderButton(
                     key: const ValueKey('signin_email'),
@@ -110,7 +116,16 @@ class SignInScreen extends StatelessWidget {
                     onTap: () => _email(context),
                   ),
                   const SizedBox(height: 16),
-                  Text('By continuing you agree to our Terms and Privacy Policy.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: C.muted, height: 1.4)),
+                  Text.rich(
+                    TextSpan(style: TextStyle(fontSize: 12, color: C.muted, height: 1.4), children: [
+                      const TextSpan(text: 'By continuing you agree to our '),
+                      TextSpan(text: 'Terms', style: TextStyle(color: C.primary, fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () => openLegalPage(context, 'terms')),
+                      const TextSpan(text: ' and '),
+                      TextSpan(text: 'Privacy Policy', style: TextStyle(color: C.primary, fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () => openLegalPage(context, 'privacy')),
+                      const TextSpan(text: '.'),
+                    ]),
+                    textAlign: TextAlign.center,
+                  ),
                 ]),
               ).reveal(context, 2, 0.1),
             ]),
@@ -270,8 +285,9 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   int? _pressed;
   Size _box = Size.zero;
   bool _still = false; // "reduce motion": the icons rest on the ring and do not travel
-  final Stopwatch _clock = Stopwatch()..start();
-  Duration _last = Duration.zero;
+  double _lastValue = 0; // where the controller was at the last step, so time is read from the animation and not from the wall clock
+  double _time = 0; // seconds since the scene appeared
+  static const _cycleSeconds = 14.0; // the controller's duration
 
   @override
   void initState() {
@@ -302,10 +318,12 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   /// One step of the physics: springs pull icons home with a little bounce, icons push each other and the play button out of the way, and the edges bounce them back.
   void _step() {
-    final now = _clock.elapsed;
-    final dt = math.min(0.033, (now - _last).inMicroseconds / 1e6);
-    _last = now;
+    var dv = c.value - _lastValue;
+    if (dv < 0) dv += 1;
+    _lastValue = c.value;
+    final dt = math.min(0.05, dv * _cycleSeconds);
     if (dt <= 0 || _box.isEmpty) return;
+    _time += dt;
     if (!_still) _orbit = (_orbit + dt * math.pi * 2 / _turnSeconds) % (math.pi * 2);
     final centre = Offset(_box.width / 2, _box.height / 2);
     for (var i = 0; i < _spots.length; i++) {
@@ -367,7 +385,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
           double ang(int i) => _orbit + i * math.pi * 2 / n;
           // Draw the far icons first, so the near ones pass in front of them.
           final order = List<int>.generate(n, (i) => i)..sort((a, b) => math.sin(ang(a)).compareTo(math.sin(ang(b))));
-          final ms = _clock.elapsed.inMilliseconds;
+          final ms = (_time * 1000).round();
           return Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary, _rx, _ry))),
             for (final i in order)
