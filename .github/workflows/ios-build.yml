@@ -16,7 +16,7 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # the Apple-silicon Mac pool (macos-latest) has been full; this older Intel pool is free to use
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
