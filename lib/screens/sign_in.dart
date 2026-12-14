@@ -259,9 +259,9 @@ class _Scene extends StatefulWidget {
 }
 
 class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
 
-  static const _tile = 52.0;
+  static const _tile = 46.0;
 
   /// Where each icon is pushed away from its resting place, and how fast it is moving. Dragging sets the offset; letting go springs it back.
   final List<Offset> _off = List.filled(8, Offset.zero);
@@ -286,9 +286,9 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  /// How far round the ring the icons have travelled, in radians. One full turn takes about 26 seconds.
+  /// How far round the ring the icons have travelled, in radians. One full turn takes about a minute, slow enough to feel calm.
   double _orbit = 0;
-  static const _turnSeconds = 26.0;
+  static const _turnSeconds = 64.0;
 
   /// The ring the icons ride on, around the play button.
   double get _rx => _box.width * 0.37;
@@ -363,13 +363,21 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
         animation: c,
         builder: (context, _) {
           final t = still ? 0.15 : c.value;
+          final n = _spots.length;
+          double ang(int i) => _orbit + i * math.pi * 2 / n;
+          // Draw the far icons first, so the near ones pass in front of them.
+          final order = List<int>.generate(n, (i) => i)..sort((a, b) => math.sin(ang(a)).compareTo(math.sin(ang(b))));
+          final ms = _clock.elapsed.inMilliseconds;
           return Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(child: CustomPaint(painter: _Rings(t, C.primary, _rx, _ry))),
-            for (var i = 0; i < _spots.length; i++)
+            for (final i in order)
               Builder(builder: (context) {
                 final k = _spots[i];
-                final bob = still ? 0.0 : math.sin((t + k.$4) * math.pi * 2) * 9;
+                final bob = still ? 0.0 : math.sin((t + k.$4) * math.pi * 2) * 3.2;
                 final held = _pressed == i;
+                // A little depth: icons on the far side of the ring are smaller and fainter. They also fade in one after another on arrival.
+                final depth = still ? 0.6 : (math.sin(ang(i)) + 1) / 2;
+                final appear = Curves.easeOut.transform(((ms - 300 - i * 120) / 800).clamp(0.0, 1.0));
                 return Positioned(
                   left: _home(i).dx - _tile / 2 + _off[i].dx,
                   top: _home(i).dy - _tile / 2 + _off[i].dy + bob,
@@ -395,26 +403,46 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
                       _held = null;
                       setState(() => _pressed = null);
                     },
-                    child: AnimatedScale(
-                      scale: held ? 1.18 : 1,
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOutBack,
-                      child: Transform.rotate(
-                        angle: (still ? 0 : math.sin((t + k.$4) * math.pi * 2) * 0.06) + (_vel[i].dx / 4000).clamp(-0.4, 0.4),
-                        child: _AccountBubble(icon: platforms.firstWhere((p) => p.id == k.$1).icon, color: k.$5),
+                    child: Opacity(
+                      opacity: ((0.6 + 0.4 * depth) * appear).clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: (0.84 + 0.16 * depth) * (0.9 + 0.1 * appear),
+                        child: AnimatedScale(
+                          scale: held ? 1.14 : 1,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: Transform.rotate(
+                            angle: (still ? 0 : math.sin((t + k.$4) * math.pi * 2) * 0.02) + (_vel[i].dx / 4000).clamp(-0.4, 0.4),
+                            child: _AccountBubble(icon: platforms.firstWhere((p) => p.id == k.$1).icon, color: k.$5),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 );
               }),
             Center(
-              child: Transform.scale(
-                scale: 1 + math.sin(t * math.pi * 2 * 2) * 0.035,
+              child: IgnorePointer(
                 child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: C.gradBlue), boxShadow: C.glow),
-                  child: const Icon(Icons.play_arrow_rounded, size: 46, color: Colors.white),
+                  width: 190,
+                  height: 190,
+                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [C.primary.withValues(alpha: 0.13), C.primary.withValues(alpha: 0)])),
+                ),
+              ),
+            ),
+            Center(
+              child: Transform.scale(
+                scale: 1 + math.sin(t * math.pi * 2) * 0.016,
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: C.gradBlue),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.2),
+                    boxShadow: [BoxShadow(color: C.primary.withValues(alpha: 0.28 + math.sin(t * math.pi * 2) * 0.06), blurRadius: 30, spreadRadius: 1, offset: const Offset(0, 10))],
+                  ),
+                  child: const Icon(Icons.play_arrow_rounded, size: 42, color: Colors.white),
                 ),
               ),
             ),
@@ -432,15 +460,15 @@ class _AccountBubble extends StatelessWidget {
   const _AccountBubble({required this.icon, required this.color});
   @override
   Widget build(BuildContext context) => Container(
-        width: 52,
-        height: 52,
+        width: 46,
+        height: 46,
         decoration: BoxDecoration(
-          color: C.dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: C.dark ? Colors.white.withValues(alpha: 0.16) : Colors.white),
-          boxShadow: C.dark ? null : [BoxShadow(color: C.primary.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 8))],
+          color: C.dark ? Colors.white.withValues(alpha: 0.07) : Colors.white.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: C.dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.9)),
+          boxShadow: C.dark ? null : [BoxShadow(color: C.primary.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 6))],
         ),
-        child: Icon(icon, size: 28, color: color == const Color(0xFF111111) && C.dark ? Colors.white : color),
+        child: Icon(icon, size: 24, color: color == const Color(0xFF111111) && C.dark ? Colors.white : color),
       );
 }
 
@@ -453,11 +481,13 @@ class _Rings extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     // The path the icons travel along, drawn very faintly.
-    if (rx > 0 && ry > 0) canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = color.withValues(alpha: 0.12));
+    if (rx > 0 && ry > 0) canvas.drawOval(Rect.fromCenter(center: c, width: rx * 2, height: ry * 2), Paint()..style = PaintingStyle.stroke..strokeWidth = 0.8..color = color.withValues(alpha: 0.07));
     final max = math.min(size.width, size.height) * 0.5;
-    for (var i = 0; i < 3; i++) {
-      final p = (t * 2 + i / 3) % 1.0;
-      canvas.drawCircle(c, 44 + p * (max - 44), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = color.withValues(alpha: (1 - p) * 0.28));
+    // Two soft rings drift outward, one every seven seconds, and fade as they go.
+    for (var i = 0; i < 2; i++) {
+      final p = (t * 2 + i / 2) % 1.0;
+      final e = Curves.easeOut.transform(p);
+      canvas.drawCircle(c, 40 + e * (max - 40), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.1..color = color.withValues(alpha: (1 - p) * (1 - p) * 0.15));
     }
   }
 
