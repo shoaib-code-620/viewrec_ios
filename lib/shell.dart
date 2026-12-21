@@ -73,6 +73,9 @@ class Shell extends StatefulWidget {
 }
 
 class ShellState extends State<Shell> {
+  /// The main screen that is showing now, so the assistant can take people to a section from anywhere.
+  static ShellState? current;
+
   late int index = widget.initialIndex;
   int unread = 0; // new conversations, shown on the message icon
   /// Which part of Media the Instagram-style bar shows: 0 feed, 1 explore, 3 your profile (2 is Reels, which opens full screen).
@@ -87,6 +90,7 @@ class ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    if (current == this) current = null;
     AppFeatures.media.removeListener(_featuresChanged);
     businessName.removeListener(_nameChanged);
     _exitTimer?.cancel();
@@ -114,6 +118,7 @@ class ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    current = this;
     _loadUnreadNotifications();
     AppFeatures.media.addListener(_featuresChanged);
     AppFeatures.load();
