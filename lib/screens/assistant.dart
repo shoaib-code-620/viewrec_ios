@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../assistant_voice.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'human_avatar.dart';
@@ -12,7 +13,9 @@ class _Msg {
 
 /// "Ask me anything" assistant chat.
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key});
+  /// The voice to use. Tests give a silent one; the app uses the phone's own voice, which is made only when it is first needed.
+  final AssistantVoice? voice;
+  const AssistantScreen({super.key, this.voice});
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
 }
@@ -28,9 +31,24 @@ class _AssistantScreenState extends State<AssistantScreen> {
   ];
   bool typing = false;
 
-  /// True while the assistant is "saying" its answer: the avatar's lips move.
-  bool speaking = false;
+  /// Lips move while the assistant talks (out loud, or on a timer when the phone cannot speak).
+  bool _timerSpeaking = false;
   int _speakId = 0;
+
+  /// Whether answers are read out loud. The speaker button turns it off.
+  bool voiceOn = true;
+  bool _micBusy = false;
+  AssistantVoice? _voice;
+  AssistantVoice get voice {
+    if (_voice == null) {
+      _voice = DeviceVoice();
+      _attach(_voice!);
+    }
+    return _voice!;
+  }
+
+  bool get speaking => _timerSpeaking || (_voice?.speaking.value ?? false);
+  bool get listening => _voice?.listening.value ?? false;
 
   static const suggestions = [
     'Who should I invite first?',
@@ -68,14 +86,44 @@ class _AssistantScreenState extends State<AssistantScreen> {
     setState(() {
       msgs.add(_Msg(reply, false));
       typing = false;
-      speaking = true;
     });
     _toEnd();
-    // The lips move for about as long as the answer takes to read aloud.
-    await Future.delayed(
-      Duration(milliseconds: (reply.length * 45).clamp(1200, 6000)),
-    );
-    if (mounted && id == _speakId) setState(() => speaking = false);
+    if (!voiceOn) return;
+    final said = await voice.speak(reply);
+    if (!said && mounted && id == _speakId) {
+      // This phone cannot speak: the lips still move for about as long as the answer takes to read.
+      setState(() => _timerSpeaking = true);
+      await Future.delayed(Duration(milliseconds: (reply.length * 45).clamp(1200, 6000)));
+      if (mounted && id == _speakId) setState(() => _timerSpeaking = false);
+    }
+  }
+
+  /// Taps on the microphone: she listens, the words appear in the box as they are heard, and when the person stops she answers.
+  Future<void> _mic() async {
+    if (_micBusy) return;
+    if (listening) {
+      await voice.stopListening();
+      return;
+    }
+    _micBusy = true;
+    _speakId++;
+    setState(() => _timerSpeaking = false);
+    final ok = await voice.listen((words, isFinal) {
+      if (!mounted) return;
+      input.text = words;
+      if (isFinal && words.trim().isNotEmpty) _send();
+    });
+    _micBusy = false;
+    if (!ok && mounted) showMsg(context, "I can't hear you right now. Allow the microphone for ViewRec in your phone's settings and try again.");
+  }
+
+  void _toggleVoice() {
+    setState(() => voiceOn = !voiceOn);
+    if (!voiceOn) {
+      _speakId++;
+      _timerSpeaking = false;
+      _voice?.stopSpeaking();
+    }
   }
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -88,7 +136,29 @@ class _AssistantScreenState extends State<AssistantScreen> {
   });
 
   @override
+  void initState() {
+    super.initState();
+    // Rebuild when the voice starts or stops, so the lips and the status line follow it.
+    if (widget.voice != null) {
+      _voice = widget.voice;
+      _attach(_voice!);
+    }
+  }
+
+  void _attach(AssistantVoice v) {
+    v.speaking.addListener(_voiceChanged);
+    v.listening.addListener(_voiceChanged);
+  }
+
+  void _voiceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _voice?.speaking.removeListener(_voiceChanged);
+    _voice?.listening.removeListener(_voiceChanged);
+    _voice?.dispose();
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -99,9 +169,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
     body: SafeArea(
       child: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: BackHeader('Ask me anything'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(children: [
+              const Expanded(child: BackHeader('Ask me anything')),
+              IconButton(
+                tooltip: voiceOn ? 'Turn her voice off' : 'Turn her voice on',
+                onPressed: _toggleVoice,
+                icon: Icon(voiceOn ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: voiceOn ? C.primary : C.muted),
+              ),
+            ]),
           ),
           // The assistant's face. It is hidden while the keyboard is up, so the chat keeps its room.
           if (MediaQuery.of(context).viewInsets.bottom == 0)
@@ -110,7 +187,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  HumanAvatar(size: 112, talking: speaking, thinking: typing),
+                  HumanAvatar(size: 112, talking: speaking, thinking: typing, listening: listening),
                   const SizedBox(height: 6),
                   const Text(
                     'Ava',
@@ -119,7 +196,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   Muted(
                     typing
                         ? 'Thinking…'
-                        : (speaking ? 'Speaking' : 'Your ViewRec assistant'),
+                        : listening
+                            ? 'Listening… tell me'
+                            : (speaking ? 'Speaking' : 'Tap the mic and talk to me'),
                     size: 12.5,
                   ),
                 ],
@@ -225,6 +304,24 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(999),
                         borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Semantics(
+                  button: true,
+                  label: listening ? 'Stop listening' : 'Talk to the assistant',
+                  child: Material(
+                    color: listening ? C.rec : C.surface2,
+                    shape: CircleBorder(side: BorderSide(color: listening ? C.rec : C.border)),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _mic,
+                      child: SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, size: 22, color: listening ? Colors.white : C.primary),
                       ),
                     ),
                   ),

@@ -13,9 +13,12 @@ class HumanAvatar extends StatefulWidget {
   /// The eyes look up and the brows lift, as if thinking.
   final bool thinking;
 
+  /// She is listening to the person: steady eyes on them, brows slightly up, a small nod now and then.
+  final bool listening;
+
   /// False gives a still picture, for small uses such as beside a chat bubble.
   final bool animate;
-  const HumanAvatar({super.key, this.size = 120, this.talking = false, this.thinking = false, this.animate = true});
+  const HumanAvatar({super.key, this.size = 120, this.talking = false, this.thinking = false, this.listening = false, this.animate = true});
 
   @override
   State<HumanAvatar> createState() => _HumanAvatarState();
@@ -72,7 +75,7 @@ class _HumanAvatarState extends State<HumanAvatar> with SingleTickerProviderStat
               child: AnimatedBuilder(
                 animation: _c,
                 builder: (context, _) => CustomPaint(
-                  painter: _AvatarPainter(t: _c.value * 60, talking: widget.talking, thinking: widget.thinking),
+                  painter: _AvatarPainter(t: _c.value * 60, talking: widget.talking, thinking: widget.thinking, listening: widget.listening),
                   size: Size(s, s),
                 ),
               ),
@@ -86,8 +89,8 @@ class _HumanAvatarState extends State<HumanAvatar> with SingleTickerProviderStat
 
 class _AvatarPainter extends CustomPainter {
   final double t;
-  final bool talking, thinking;
-  const _AvatarPainter({required this.t, required this.talking, required this.thinking});
+  final bool talking, thinking, listening;
+  const _AvatarPainter({required this.t, required this.talking, required this.thinking, this.listening = false});
 
   static const _skin = Color(0xFFF1C7A8);
   static const _skinShade = Color(0xFFD9A07F);
@@ -126,7 +129,7 @@ class _AvatarPainter extends CustomPainter {
     canvas.restore();
 
     canvas.save();
-    canvas.translate(0, breathe);
+    canvas.translate(0, breathe + (listening ? math.max(0.0, math.sin(t * 2.4)) * 0.9 : 0.0));
     canvas.translate(50, 78);
     canvas.rotate(sway);
     canvas.translate(-50, -78);
@@ -247,7 +250,7 @@ class _AvatarPainter extends CustomPainter {
   }
 
   void _brows(Canvas canvas) {
-    final lift = (thinking ? 1.6 : 0.0) + (talking ? math.sin(t * 5) * 0.35 : 0.0);
+    final lift = (thinking ? 1.6 : 0.0) + (listening ? 0.8 : 0.0) + (talking ? math.sin(t * 5) * 0.35 : 0.0);
     final brow = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.35
@@ -268,8 +271,8 @@ class _AvatarPainter extends CustomPainter {
   }
 
   void _eyes(Canvas canvas) {
-    final gx = thinking ? 1.1 : math.sin(t * 0.7) * 0.9 + math.sin(t * 1.9) * 0.25;
-    final gy = thinking ? -1.0 : math.cos(t * 0.5) * 0.45;
+    final gx = thinking ? 1.1 : (listening ? math.sin(t * 0.9) * 0.2 : math.sin(t * 0.7) * 0.9 + math.sin(t * 1.9) * 0.25);
+    final gy = thinking ? -1.0 : (listening ? 0.1 : math.cos(t * 0.5) * 0.45);
     final open = _open;
     for (final cx in const [41.0, 59.0]) {
       const cy = 49.5;
@@ -375,5 +378,5 @@ class _AvatarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AvatarPainter o) => o.t != t || o.talking != talking || o.thinking != thinking;
+  bool shouldRepaint(_AvatarPainter o) => o.t != t || o.talking != talking || o.thinking != thinking || o.listening != listening;
 }

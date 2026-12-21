@@ -82,5 +82,7 @@
 		</array>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>ViewRec uses the microphone to record your voice.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>ViewRec turns what you say to the assistant into text.</string>
 	</dict>
 </plist>
