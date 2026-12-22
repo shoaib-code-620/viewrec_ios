@@ -76,7 +76,7 @@ class _AccountsBodyState extends State<_AccountsBody> {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           H2('Connect $name'),
           const SizedBox(height: 8),
-          const Muted('You will be sent to sign in and allow ViewRec to post on your behalf. We only post what you approve.'),
+          const Muted('You will be sent to sign in and allow ViewRec to post on your behalf. We only post what you choose.'),
           const SizedBox(height: 16),
           AppButton('Continue', icon: Icons.open_in_new_rounded, onTap: () {
             Navigator.pop(context);
@@ -91,7 +91,7 @@ class _AccountsBodyState extends State<_AccountsBody> {
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: widget.refresh,
         child: AppPage(children: [
-          const Muted('Connect an account once, and an approved testimonial can be posted to it with one press. Nothing is ever posted on its own. You choose each one.'),
+          const Muted('Connect an account once, and a testimonial can be posted to it with one press. Nothing is ever posted on its own. You choose each one.'),
           const SizedBox(height: 14),
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

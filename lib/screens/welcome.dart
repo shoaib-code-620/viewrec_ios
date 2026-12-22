@@ -90,7 +90,7 @@ class WelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     const points = [
       'Nothing for your customer to install',
-      'You approve every video before anyone sees it',
+      'Real reviews, live as soon as they are sent',
       'Opt-outs respected everywhere, for good',
     ];
     const words = ['Your', 'happiest', 'customer', 'is', 'your', 'best', 'salesperson.'];

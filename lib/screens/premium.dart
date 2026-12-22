@@ -13,7 +13,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   bool notify = false;
 
   static const _actions = <(IconData, String, String)>[
-    (Icons.check_circle_rounded, 'Approve', 'Approve a new testimonial without opening the app'),
+    (Icons.check_circle_rounded, 'Watch', 'Watch a new testimonial without opening the app'),
     (Icons.send_rounded, 'Send link', 'Send a customer their review link in one tap'),
     (Icons.reply_rounded, 'Reply', 'Answer a new request straight from the notification'),
   ];

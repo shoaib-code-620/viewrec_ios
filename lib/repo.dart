@@ -243,7 +243,7 @@ class MockRepo implements Repo {
   Future<OverviewStats> overview() => _wait(OverviewStats(
         testimonials: _videos.length,
         videos: _videos.where((v) => !v.written).length,
-        waiting: _videos.where((v) => v.status == 'pending').length,
+        waiting: 0,
         averageRating: _videos.isEmpty ? 0 : _videos.map((v) => v.rating).reduce((a, b) => a + b) / _videos.length,
         customers: _customers.where((c) => c.status == 'approved' || c.status == 'suggested').length,
         invitesSent: 31,
@@ -251,7 +251,7 @@ class MockRepo implements Repo {
         linkedAccounts: _accounts.length,
         embeds: 0,
         videoLink: 'https://viewrec.com/r/demo',
-        approved: _videos.where((v) => v.status == 'approved' || v.status == 'published').length,
+        approved: _videos.where((v) => v.status == 'live' || v.status == 'published').length,
         published: _videos.where((v) => v.status == 'published' || v.platforms.isNotEmpty).length,
         hasLogo: _hasLogo,
         verified: false,

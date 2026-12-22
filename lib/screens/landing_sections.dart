@@ -219,7 +219,7 @@ class _LandingSectionsState extends State<LandingSections> {
             ),
             const SizedBox(height: 14),
             Row(children: [
-              Expanded(child: _pill('Approve', C.gradTeal)),
+              Expanded(child: _pill('Share', C.gradTeal)),
               const SizedBox(width: 10),
               Expanded(child: _glassPill('Not this one')),
             ]),
@@ -266,7 +266,7 @@ class _LandingSectionsState extends State<LandingSections> {
       ('3', 'CUSTOMER', 'Record with an AI coach', 'A script tailored to your business, and follow-up questions while they talk.', C.gradCoral, <String>[]),
       ('4', 'CUSTOMER', 'They choose where it can go', 'Consent for each place, before they submit.', C.gradYellow, ['Website', 'Social', 'Marketing']),
       ('5', 'AI + OUR TEAM', 'We check it', 'AI tags theme and tone and flags anything that looks off. A person on our team checks. A written case study is drafted from the same recording.', C.gradBlue, <String>[]),
-      ('6', 'YOU', 'You tap approve', 'Approve or reject. Nothing goes live without you. Then it publishes for you.', C.gradTeal, <String>[]),
+      ('6', 'YOU', 'You share it', 'It is live as soon as it is sent. Share it to your pages in one tap.', C.gradTeal, <String>[]),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _eyebrow('HOW IT WORKS', C.primary),

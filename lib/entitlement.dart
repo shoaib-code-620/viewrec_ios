@@ -97,7 +97,7 @@ class EntitlementBanner extends StatelessWidget {
               ? (e.trialDaysLeft <= 0 ? 'Your trial has ended. Choose a plan to keep going.' : 'Trial: ${e.trialDaysLeft} ${e.trialDaysLeft == 1 ? 'day' : 'days'} left. You have Pro features until it ends.')
               : e.status == 'past_due'
                   ? 'A payment failed. Update your card to keep your account active.'
-                  : 'Your plan is not active. Choose a plan to collect, approve and invite.';
+                  : 'Your plan is not active. Choose a plan to collect and invite.';
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: GestureDetector(

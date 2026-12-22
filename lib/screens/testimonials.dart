@@ -17,16 +17,16 @@ class TestimonialsScreen extends StatefulWidget {
 }
 
 class _TestimonialsScreenState extends State<TestimonialsScreen> {
-  static const filters = ['All', 'Waiting', 'Approved', 'Published', 'Video', 'Written'];
+  static const filters = ['All', 'Live', 'Posted', 'Under appeal', 'Removed', 'Video', 'Written'];
   int f = 0;
-  bool dragging = false;
 
   bool _match(Video v) => switch (f) {
-        1 => v.status == 'pending',
-        2 => v.status == 'approved',
-        3 => v.status == 'published',
-        4 => !v.written,
-        5 => v.written,
+        1 => v.status == 'live' || v.status == 'published',
+        2 => v.status == 'published',
+        3 => v.status == 'appeal',
+        4 => v.status == 'removed',
+        5 => !v.written,
+        6 => v.written,
         _ => true,
       };
 
@@ -36,13 +36,12 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
         builder: (context, items, refresh) {
           final shown = items.where(_match).toList();
           final avg = items.isEmpty ? 0.0 : items.map((v) => v.rating).reduce((a, b) => a + b) / items.length;
-          final waiting = items.where((v) => v.status == 'pending').length;
-          return Stack(children: [
-            RefreshIndicator(
+          final appeals = items.where((v) => v.status == 'appeal').length;
+          return RefreshIndicator(
             color: C.primary,
             onRefresh: refresh,
             child: AppPage(reveal: false, children: [
-              _summary(context, items.length, avg, waiting).reveal(context, 0),
+              _summary(context, items.length, avg, appeals).reveal(context, 0),
               const SizedBox(height: 16),
               Pills(filters, f, (i) => setState(() => f = i)).reveal(context, 1),
               const SizedBox(height: 14),
@@ -57,60 +56,23 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                     for (var i = 0; i < shown.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
-                        child: _draggable(
-                          shown[i],
-                          _TestimonialCard(
-                            video: shown[i],
-                            onTap: () async {
-                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoDetailScreen(video: shown[i])));
-                              if (mounted) refresh();
-                            },
-                          ),
+                        child: _TestimonialCard(
+                          video: shown[i],
+                          onTap: () async {
+                            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoDetailScreen(video: shown[i])));
+                            if (mounted) refresh();
+                          },
                         ).reveal(context, 2 + i, 0.1),
                       ),
                   ],
                 ),
               ),
             ]),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: DropZoneBar<Video>(
-                show: dragging,
-                zones: [DropZone('approved', 'Approve', C.green, Icons.check_circle_rounded)],
-                canDrop: (v, id) => v.status == 'pending',
-                onDrop: (v, id) async {
-                  setState(() => v.status = 'approved');
-                  showSuccess(context, '${v.name} approved');
-                  try {
-                    await repo.updateVideo(v.id, status: 'approved');
-                  } catch (_) {
-                    if (mounted) {
-                      setState(() => v.status = 'pending');
-                      showMsg(context, "Couldn't approve. Try again.");
-                    }
-                  }
-                },
-              ),
-            ),
-          ]);
+          );
         },
       );
 
-  /// Only waiting testimonials can be dragged, to be approved.
-  Widget _draggable(Video v, Widget card) {
-    if (v.status != 'pending') return card;
-    return DragCard<Video>(
-      data: v,
-      onStart: () => setState(() => dragging = true),
-      onEnd: () => setState(() => dragging = false),
-      child: card,
-    );
-  }
-
-  Widget _summary(BuildContext context, int count, double avg, int waiting) => AppCard(
+  Widget _summary(BuildContext context, int count, double avg, int appeals) => AppCard(
         child: Row(children: [
           AnimatedRing(
             progress: avg / 5,
@@ -132,11 +94,11 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
               Row(children: [
                 Stars(avg.round()),
                 const SizedBox(width: 8),
-                if (waiting > 0)
+                if (appeals > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: C.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
-                    child: Text('$waiting waiting', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: C.amber)),
+                    child: Text('$appeals under appeal', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: C.amber)),
                   ),
               ]),
             ]),

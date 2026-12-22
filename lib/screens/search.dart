@@ -51,7 +51,7 @@ const _hiddenTitles = {
 
 final _pages = <_Page>[
   _Page('Overview', 'Home', Icons.home_rounded, 'home dashboard stats checklist', (c, s) => _tab(s, 0)),
-  _Page('Testimonials', 'Menu', Icons.format_quote_rounded, 'videos reviews approve customers recordings', (c, s) => _tab(s, 1)),
+  _Page('Testimonials', 'Menu', Icons.format_quote_rounded, 'videos reviews customers recordings removal', (c, s) => _tab(s, 1)),
   _Page('Create your posting', 'Menu', Icons.auto_fix_high_rounded, 'post quote card clip story carousel record video script captions logo template draft', (c, s) => _tab(s, 2)),
   _Page('Gallery', 'Menu', Icons.photo_library_rounded, 'files pictures videos documents folders upload', (c, s) => _tab(s, 15)),
   _Page('Business Phonebook', 'Menu', Icons.contacts_rounded, 'customers contacts people add import export', (c, s) => _tab(s, 3)),

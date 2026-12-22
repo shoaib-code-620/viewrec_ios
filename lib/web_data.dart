@@ -54,7 +54,7 @@ class CaptionLine {
   Map<String, dynamic> toJson() => {'startMs': startMs, 'endMs': endMs, 'text': text};
 }
 
-/// Somewhere an approved testimonial can go: your own website (a webhook) or a platform you post to by hand.
+/// Somewhere a testimonial can go: your own website (a webhook) or a platform you post to by hand.
 class PublishDestination {
   final String id, kind, name, url;
   /// Only for a website: the secret used to sign what we send, so the site can check it came from us.
@@ -72,7 +72,7 @@ class PublishDestination {
 
 /// What a team member can open, section by section: none, view or edit.
 const teamSections = [
-  ('testimonials', 'Testimonials', 'Watch, approve and manage reviews'),
+  ('testimonials', 'Testimonials', 'Watch, share and manage reviews'),
   ('create', 'Create content', 'Record and save the business\'s own videos'),
   ('gallery', 'Gallery', 'The business\'s own videos, pictures and files'),
   ('phonebook', 'Business Phonebook', 'Customers, invitations, groups and the calendar'),

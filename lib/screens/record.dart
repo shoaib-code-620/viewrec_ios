@@ -290,7 +290,7 @@ class _RecordScreenState extends State<RecordScreen> {
           const SizedBox(height: 24),
           for (final p in const [
             'Share it as a video, in writing, or with an avatar',
-            'The business approves it before anyone sees it',
+            'It goes live on the business page when you send it',
             'You can stop and say never contact me again',
           ])
             Padding(

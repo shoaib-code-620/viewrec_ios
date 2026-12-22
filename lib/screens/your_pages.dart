@@ -89,7 +89,7 @@ class _ReviewPageState extends State<_ReviewPage> {
     // The link and the QR code must be the same address, so both come from the business's own video link.
     repo.videos().then((l) {
       if (!mounted) return;
-      final ok = l.where((v) => v.status == 'published' || v.status == 'approved').toList();
+      final ok = l.where((v) => v.status == 'published' || v.status == 'live').toList();
       setState(() {
         pub = ok.take(2).toList();
         total = ok.length;
@@ -261,7 +261,7 @@ class _EmbedState extends State<_Embed> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const H2('Show reviews on your website'),
         const SizedBox(height: 4),
-        const Muted('Paste one snippet into your site. It updates itself as you approve new videos.', size: 13),
+        const Muted('Paste one snippet into your site. It updates itself as new videos arrive.', size: 13),
         const SizedBox(height: 14),
         Pills(const ['Wall', 'Carousel', 'Single video', 'Badge'], style, (i) => setState(() => style = i)),
         const SizedBox(height: 12),

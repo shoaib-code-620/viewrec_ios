@@ -36,7 +36,7 @@ void main() {
     await t.tap(find.text('open'));
     await _pumpFor(t, 800);
     expect(find.text('Add your customers'), findsOneWidget);
-    for (final title in ['Send them a link', 'They record, you approve', 'Share it everywhere']) {
+    for (final title in ['Send them a link', 'They record, it goes live', 'Share it everywhere']) {
       await t.tap(find.text('Next'));
       await _pumpFor(t, 700);
       expect(find.text(title), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
       await t.scrollUntilVisible(find.text(step), 200, scrollable: list);
       expect(find.text(step), findsOneWidget, reason: step);
     }
-    expect(kWorkflowSteps.length, 13);
+    expect(kWorkflowSteps.length, 12);
     await _finish(t);
   });
 

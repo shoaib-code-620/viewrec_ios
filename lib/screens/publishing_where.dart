@@ -68,7 +68,7 @@ class _BodyState extends State<_Body> {
     super.dispose();
   }
 
-  List<Video> get ready => videos.where((v) => v.status == 'approved').toList();
+  List<Video> get ready => videos.where((v) => v.status == 'live').toList();
   int get linked => accounts.length;
 
   Future<void> _connect(_Channel c) async {
@@ -116,7 +116,7 @@ class _BodyState extends State<_Body> {
         backgroundColor: C.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text('Remove ${d.name}?', style: const TextStyle(fontWeight: FontWeight.w800)),
-        content: Text('Approved testimonials will no longer be sent there.', style: TextStyle(color: C.muted, height: 1.4)),
+        content: Text('Testimonials will no longer be sent there.', style: TextStyle(color: C.muted, height: 1.4)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: C.rec, fontWeight: FontWeight.w800))),
@@ -242,12 +242,12 @@ class _BodyState extends State<_Body> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(all ? 'Everything is ready to publish' : 'A few steps to go', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                Muted(all ? 'Approved testimonials can go straight to your connected accounts.' : 'Finish these and approved testimonials can go to your accounts.', size: 13),
+                Muted(all ? 'Your testimonials can go straight to your connected accounts.' : 'Finish these and your testimonials can go to your accounts.', size: 13),
               ]),
             ),
           ]),
           const SizedBox(height: 10),
-          _step(1, 'Something to publish', haveReady ? '${ready.length} approved and ready' : 'Approve a testimonial first', haveReady),
+          _step(1, 'Something to publish', haveReady ? '${ready.length} ready' : 'Get a testimonial first', haveReady),
           if (!launchMode) _step(2, 'Your business verified', verified ? 'Checked and confirmed' : (verification.status == 'in_review' ? 'In review' : 'Not verified yet'), verified,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubPageShell(title: 'Verification', child: VerificationScreen())))),
           _step(launchMode ? 2 : 3, 'An account connected', linked > 0 ? '$linked linked' : 'Connect a channel below', linked > 0),
@@ -263,10 +263,10 @@ class _BodyState extends State<_Body> {
       const SectionHeader('Your own website'),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Muted('A webhook your site listens on, so an approved testimonial can post itself there. It is for a developer building against it. If you just want your reviews on your website, use "On your website" instead, which gives you a line of script to paste into your page.', size: 13),
+          const Muted('A webhook your site listens on, so a testimonial can post itself there. It is for a developer building against it. If you just want your reviews on your website, use "On your website" instead, which gives you a line of script to paste into your page.', size: 13),
           const SizedBox(height: 14),
           if (destinations.isEmpty)
-            const Muted('Nowhere to publish yet. Add your website below and approved testimonials can post themselves to it.', size: 13)
+            const Muted('Nowhere to publish yet. Add your website below and testimonials can post themselves to it.', size: 13)
           else
             for (final d in destinations) _destinationRow(d),
         ]),
@@ -274,7 +274,7 @@ class _BodyState extends State<_Body> {
       const SectionHeader('Add a destination'),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Muted('When you approve a testimonial you choose which of these it goes to. It is never sent everywhere automatically.', size: 13),
+          const Muted('For each testimonial you choose which of these it goes to. It is never sent everywhere automatically.', size: 13),
           const SizedBox(height: 12),
           Wrap(children: [for (final k in kinds) AppChip(k.$2, active: addKind == k.$1, onTap: () => setState(() => addKind = k.$1))]),
           const SizedBox(height: 12),
@@ -292,7 +292,7 @@ class _BodyState extends State<_Body> {
       const Muted('Social platforms that need an account connection we cannot make yet. These are ready for you to post by hand.', size: 13),
       const SizedBox(height: 12),
       if (ready.isEmpty)
-        const EmptyState(Icons.inbox_outlined, 'Nothing waiting', 'Approved testimonials show here when they are ready to post.')
+        const EmptyState(Icons.inbox_outlined, 'Nothing waiting', 'Testimonials show here when they are ready to post.')
       else
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

@@ -401,6 +401,8 @@ class AppChip extends StatelessWidget {
 Color statusColor(String s) => switch (s) {
       'suggested' || 'pending' => C.amber,
       'approved' => C.primary,
+      'live' => C.green,
+      'appeal' => C.amber,
       'invited' => C.blue,
       'recorded' || 'published' => C.green,
       _ => C.muted,
@@ -423,7 +425,7 @@ class StatusBadge extends StatelessWidget {
         const SizedBox(width: 5),
         PopOnChange(
           value: status,
-          child: Text(status[0].toUpperCase() + status.substring(1), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c)),
+          child: Text(status == 'appeal' ? 'Under appeal' : status[0].toUpperCase() + status.substring(1), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c)),
         ),
       ]),
     );

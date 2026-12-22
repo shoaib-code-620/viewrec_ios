@@ -82,7 +82,7 @@ class OverviewScreen extends StatelessWidget {
       ],
       const SizedBox(height: 22),
       Row(children: [
-        Expanded(child: _metric(context, PIconsFill.clock, 'Waiting', s.waiting.toDouble(), C.amber, () => shell.goTo(1))),
+        Expanded(child: _metric(context, PIconsFill.videoCamera, 'Videos', s.videos.toDouble(), C.amber, () => shell.goTo(1))),
         const SizedBox(width: 10),
         Expanded(child: _metric(context, PIconsFill.paperPlaneTilt, 'Invites sent', s.invitesSent.toDouble(), C.blue, () => shell.push(const SubPageShell(title: 'Invitations sent', child: InvitationsScreen())))),
         const SizedBox(width: 10),
@@ -112,7 +112,7 @@ class OverviewScreen extends StatelessWidget {
   String _message(OverviewStats s) {
     final h = DateTime.now().hour;
     final greeting = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    final what = s.waiting > 0 ? '${s.waiting} ${s.waiting == 1 ? 'testimonial is' : 'testimonials are'} waiting for your approval.' : 'You are all caught up.';
+    final what = s.testimonials > 0 ? 'You have ${s.testimonials} ${s.testimonials == 1 ? 'testimonial' : 'testimonials'} live.' : 'Ask a customer for your first video.';
     return '$greeting. $what';
   }
 
@@ -152,7 +152,7 @@ class OverviewScreen extends StatelessWidget {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           const Icon(PIconsBold.videoCamera, size: 13, color: Colors.white),
                           const SizedBox(width: 6),
-                          Flexible(child: Text(s.waiting > 0 ? '${s.waiting} waiting for you' : 'All videos', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white))),
+                          Flexible(child: Text('All videos', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white))),
                           const SizedBox(width: 4),
                           const Icon(PIconsBold.caretRight, size: 11, color: Colors.white),
                         ]),
@@ -286,7 +286,7 @@ class OverviewScreen extends StatelessWidget {
 
   // ---------- checklist ----------
   Widget _checklist(BuildContext context, OverviewStats s) {
-    // In the order the work really happens: set up, add customers, collect, approve, share.
+    // In the order the work really happens: set up, add customers, collect, share.
     // (label, done, section to open)
     final tasks = <(String, bool, int)>[
       ('Set up your business profile', true, 10),
@@ -299,7 +299,6 @@ class OverviewScreen extends StatelessWidget {
       ('Set your reminders', s.remindersSet, 5),
       ('Send your first invitations', s.invitesSent > 0, 3),
       ('Collect your first testimonial', s.testimonials > 0, 1),
-      ('Approve your first testimonial', s.approved > 0, 1),
       ('Publish your first video', s.published > 0, 7),
       ('Put your reviews on your website', s.embeds > 0, 23),
     ];

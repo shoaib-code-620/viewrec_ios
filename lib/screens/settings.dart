@@ -478,7 +478,7 @@ class _NotificationPrefsScreenState extends State<NotificationPrefsScreen> {
             Divider(color: C.border),
             SwitchTile('New lead or request', newLead, (v) => _set('np_lead', v, () => newLead = v)),
             Divider(color: C.border),
-            SwitchTile('Waiting for your approval', approvals, (v) => _set('np_approvals', v, () => approvals = v)),
+            SwitchTile('Updates on your reviews', approvals, (v) => _set('np_approvals', v, () => approvals = v)),
             Divider(color: C.border),
             SwitchTile('Post published or failed', posts, (v) => _set('np_posts', v, () => posts = v)),
             Divider(color: C.border),

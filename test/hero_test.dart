@@ -77,7 +77,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Get started'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Get started'), findsOneWidget);
     expect(find.byKey(const ValueKey('check_Add your logo')), findsOneWidget);
-    expect(find.text('Show all 13 steps'), findsOneWidget);
+    expect(find.text('Show all 12 steps'), findsOneWidget);
     expect(find.byKey(const ValueKey('check_Set your reminders')), findsNothing, reason: 'done steps are hidden until you ask for all');
     await t.ensureVisible(find.byKey(const ValueKey('check_toggle')));
     await _pumpFor(t, 300);

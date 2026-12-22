@@ -104,7 +104,6 @@ const kWorkflowSteps = <String>[
   'Set your reminders',
   'Send your first invitations',
   'Collect your first testimonial',
-  'Approve your first testimonial',
   'Publish your first video',
   'Put your reviews on your website',
 ];
@@ -112,8 +111,8 @@ const kWorkflowSteps = <String>[
 const _tourPages = <(IconData, String, String, Color)>[
   (Icons.people_alt_rounded, 'Add your customers', 'Import or add the people you have worked with. They are the ones who will review you.', Color(0xFF3E94F5)),
   (Icons.send_rounded, 'Send them a link', 'Text, email, WhatsApp or a QR code. Nothing to install, and they do not need to log in.', Color(0xFF0FA386)),
-  (Icons.videocam_rounded, 'They record, you approve', 'Your customer records a short video, or writes a review. Nothing goes public until you approve it.', Color(0xFFFF6B5E)),
-  (Icons.rocket_launch_rounded, 'Share it everywhere', 'Put approved videos on your website, your social accounts and the Media tab, and win more customers.', Color(0xFFF2A100)),
+  (Icons.videocam_rounded, 'They record, it goes live', 'Your customer records a short video, or writes a review. It is live as soon as it arrives.', Color(0xFFFF6B5E)),
+  (Icons.rocket_launch_rounded, 'Share it everywhere', 'Put your videos on your website, your social accounts and the Media tab, and win more customers.', Color(0xFFF2A100)),
 ];
 
 /// A short, skippable tour for people who open the app for the first time.
@@ -236,10 +235,10 @@ class GuideTip extends StatelessWidget {
 
   static const _tips = <int, (String, String)>{
     0: ('Your dashboard', 'The blue card shows your results. Get started below walks you through setup, step by step.'),
-    1: ('Your reviews', 'Videos from customers land here. Open one, check it, and approve it before anyone sees it.'),
+    1: ('Your reviews', 'Videos from customers land here. They are live as soon as they arrive. Open one to watch and share it.'),
     2: ('Create', 'Turn a review into a post: pick a maker, add captions and your logo, then publish.'),
     3: ('Your customers', 'Add or import the people you have worked with, then send each one a link to record a video.'),
-    7: ('Publishing', 'Approved videos wait here. Connect an account, then choose where each one goes.'),
+    7: ('Publishing', 'Your live videos wait here. Connect an account, then choose where each one goes.'),
     14: ('Media', 'Your social space. Post, follow other businesses and see what their customers say.'),
   };
 
@@ -289,9 +288,9 @@ const _howTo = <(IconData, String, List<String>)>[
   (Icons.person_add_alt_1_rounded, 'Add your customers', ['Open Business Phonebook.', 'Tap Add, or Import to bring in a list.', 'Put customers who should be asked into a group.']),
   (Icons.send_rounded, 'Send an invitation', ['Open a customer in the Phonebook.', 'Choose text, email, WhatsApp or QR.', 'Reminders go out by themselves if they do not reply. Set them in Automations.']),
   (Icons.videocam_rounded, 'What your customer sees', ['They open your link and agree to record.', 'They rate you, then record a video, write a review, or use an avatar if they are camera-shy.', 'They send it and see a thank-you.']),
-  (Icons.verified_rounded, 'Approve a testimonial', ['Open Reviews. New videos say Waiting.', 'Open one and check it. You can edit the transcript.', 'Approve it. Nothing is public until you do.']),
+  (Icons.verified_rounded, 'When a testimonial arrives', ['Open Reviews. New videos say Live.', 'Open one to watch it. You can correct the transcript.', 'If something is wrong, request removal. ViewRec decides.']),
   (Icons.auto_awesome_rounded, 'Make a post from a review', ['Open Create.', 'Pick a maker, or Record a video.', 'Add captions and your logo, then save or schedule it.']),
-  (Icons.rocket_launch_rounded, 'Publish it', ['Open Publishing and connect an account in Connected accounts.', 'Choose where each approved video goes.', 'Put the testimonial wall on your website with Embeds.']),
+  (Icons.rocket_launch_rounded, 'Publish it', ['Open Publishing and connect an account in Connected accounts.', 'Choose where each video goes.', 'Put the testimonial wall on your website with Embeds.']),
   (Icons.play_circle_rounded, 'Use the Media tab', ['Post a photo, reel or story from the + button.', 'Follow other businesses and open Explore to search.', 'Your profile shows your posts, likes and Insights.']),
 ];
 

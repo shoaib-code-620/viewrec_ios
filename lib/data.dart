@@ -36,7 +36,7 @@ class Customer {
 
 class Video {
   final String id, name, job, duration, quote;
-  String status; // pending | approved | published
+  String status; // live | published (posted) | appeal (under appeal) | removed. Reviews are live as soon as they arrive.
   final int views;
   final Color hue;
   List<String> platforms;
@@ -79,13 +79,21 @@ class Video {
   })  : consent = consent ?? const ['Website', 'Social media', 'Marketing'],
         transcript = transcript ?? quote;
 
+  /// The website publishes a review as soon as it arrives, so older 'pending' and 'approved' values both mean live.
+  static String statusFrom(Object? raw) => switch ('${raw ?? ''}'.toLowerCase()) {
+        'published' => 'published',
+        'appeal' || 'under_appeal' || 'under appeal' || 'removal_requested' => 'appeal',
+        'removed' => 'removed',
+        _ => 'live',
+      };
+
   factory Video.fromJson(Map<String, dynamic> j) => Video(
         id: '${j['id']}',
         name: j['name'] ?? '',
         job: j['job'] ?? '',
         duration: j['duration'] ?? '',
         quote: j['quote'] ?? '',
-        status: j['status'] ?? 'pending',
+        status: statusFrom(j['status']),
         views: (j['views'] ?? 0) as int,
         hue: _hex(j['hue'] ?? '#3b2a6b'),
         platforms: List<String>.from(j['platforms'] ?? const []),
@@ -117,9 +125,9 @@ List<Customer> demoCustomers() => [
     ];
 
 List<Video> demoVideos() => [
-      Video(id: 'v1', name: 'Lena Fischer', job: 'Skylight install', duration: '1:48', quote: 'They turned up when they said they would, cleaned up after themselves, and the roof has been perfect since.', status: 'pending', views: 0, hue: const Color(0xFF0A2E66), platforms: []),
+      Video(id: 'v1', name: 'Lena Fischer', job: 'Skylight install', duration: '1:48', quote: 'They turned up when they said they would, cleaned up after themselves, and the roof has been perfect since.', status: 'live', views: 0, hue: const Color(0xFF0A2E66), platforms: []),
       Video(id: 'v2', name: 'Priya Nair', job: 'Full re-roof', duration: '2:03', quote: 'Honestly the easiest builder I have ever dealt with. Fixed price, no surprises.', status: 'published', views: 1243, hue: const Color(0xFF1F4A5C), platforms: ['Google', 'Website', 'Facebook']),
-      Video(id: 'v3', name: 'James Carter', job: 'Gutter replacement', duration: '1:32', quote: 'Quick, tidy and fair. I told my whole street about them.', status: 'approved', views: 312, hue: const Color(0xFF5C2A3B), platforms: ['Website'],
+      Video(id: 'v3', name: 'James Carter', job: 'Gutter replacement', duration: '1:32', quote: 'Quick, tidy and fair. I told my whole street about them.', status: 'live', views: 312, hue: const Color(0xFF5C2A3B), platforms: ['Website'],
           submitted: '18 Nov 2026, 02:27',
           captureVerified: false,
           captureSignals: ['Recorded in the browser during this session.', 'Submitted 165s after the session opened.', '5s recording inside a 165s session.', '1779KB received.', 'Permission was given in this session.', '2 takes before the one submitted.'],
@@ -127,7 +135,7 @@ List<Video> demoVideos() => [
           aiSummary: 'Theme: speed and tidiness. Tone: warm and positive. Mentions: the gutters, the crew.'),
       Video(id: 'v4', name: 'Aisha Rahman', job: 'Flat roof repair', duration: '1:55', quote: 'Three other firms never called back. These guys fixed the leak in a day.', status: 'published', views: 874, hue: const Color(0xFF2A5C3F), platforms: ['Instagram', 'YouTube']),
       Video(id: 'v5', name: 'Hannah Cole', job: 'Boiler service', duration: '', quote: 'Booked online, engineer arrived early and explained everything. Would recommend to anyone.', status: 'published', views: 96, hue: const Color(0xFF3F3A2A), platforms: ['Google'], rating: 5, written: true),
-      Video(id: 'v6', name: 'Omar Haddad', job: 'Kitchen fitting', duration: '0:58', quote: 'Finished a day early and left it spotless.', status: 'approved', views: 41, hue: const Color(0xFF2A3F5C), platforms: [], rating: 4),
+      Video(id: 'v6', name: 'Omar Haddad', job: 'Kitchen fitting', duration: '0:58', quote: 'Finished a day early and left it spotless.', status: 'live', views: 41, hue: const Color(0xFF2A3F5C), platforms: [], rating: 4),
     ];
 
 class Platform {

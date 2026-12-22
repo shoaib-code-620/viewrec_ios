@@ -66,6 +66,8 @@ void main() {
     await t.enterText(find.byType(TextField).last, 'https://example.com/hooks/viewrec');
     await t.ensureVisible(find.text('Add destination'));
     await _pumpFor(t, 300);
+    await t.drag(list, const Offset(0, 250)); // bring the button down from the very top edge, where a tap can miss it
+    await _pumpFor(t, 500);
     await t.tap(find.text('Add destination'));
     await _pumpFor(t, 1000);
     await t.scrollUntilVisible(find.text('Copy signing secret'), -300, scrollable: list);

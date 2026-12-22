@@ -86,13 +86,11 @@ class AssistantBrain {
       try {
         final o = await repo.overview();
         final rating = o.averageRating > 0 ? ' Your average rating is ${o.averageRating.toStringAsFixed(1)} out of 5.' : '';
-        final waiting = o.waiting > 0 ? ' ${o.waiting} ${o.waiting == 1 ? 'is' : 'are'} waiting for your approval.' : ' Nothing is waiting for your approval.';
         return AssistantMove(
-          'You have ${o.testimonials} ${o.testimonials == 1 ? 'testimonial' : 'testimonials'} and ${o.videos} ${o.videos == 1 ? 'video' : 'videos'}.$waiting$rating',
+          'You have ${o.testimonials} ${o.testimonials == 1 ? 'testimonial' : 'testimonials'} and ${o.videos} ${o.videos == 1 ? 'video' : 'videos'}.$rating',
           facts: [
             ('Testimonials', '${o.testimonials}'),
             ('Videos', '${o.videos}'),
-            ('Waiting', '${o.waiting}'),
             ('Customers', '${o.customers}'),
             ('Invites sent', '${o.invitesSent}'),
             if (o.averageRating > 0) ('Rating', o.averageRating.toStringAsFixed(1)),

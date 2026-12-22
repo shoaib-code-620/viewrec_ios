@@ -39,7 +39,7 @@ class _PublishingBodyState extends State<_PublishingBody> {
     return RefreshIndicator(
       onRefresh: widget.refresh,
       child: AppPage(children: [
-        const Muted('Post approved videos to your accounts. You choose each one - nothing goes out on its own.'),
+        const Muted('Post your videos to your accounts. You choose each one - nothing goes out on its own.'),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(child: StatCard(icon: Icons.schedule_rounded, label: 'Scheduled', value: '$scheduled')),

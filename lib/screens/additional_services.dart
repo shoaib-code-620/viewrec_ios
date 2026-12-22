@@ -164,7 +164,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
             ]),
           ),
           const SizedBox(height: 14),
-          const InfoBanner('Customers get a reward by text right after their video is approved.', icon: Icons.card_giftcard_rounded),
+          const InfoBanner('Customers get a reward by text right after they send their video.', icon: Icons.card_giftcard_rounded),
         ],
       ]);
 }

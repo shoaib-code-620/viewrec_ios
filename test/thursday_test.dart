@@ -34,7 +34,7 @@ void main() {
     expect(find.text('ViewRec Premium'), findsOneWidget);
     expect(find.text('Coming soon'), findsOneWidget);
     expect(find.byIcon(Icons.lock_rounded), findsWidgets);
-    for (final b in ['Approve', 'Send link', 'Reply']) {
+    for (final b in ['Watch', 'Send link', 'Reply']) {
       expect(find.text(b), findsWidgets, reason: b);
     }
     await t.tap(find.text('Tell me when it is ready'));

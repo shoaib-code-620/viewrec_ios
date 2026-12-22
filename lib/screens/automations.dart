@@ -122,7 +122,7 @@ class _AutomationsBodyState extends State<_AutomationsBody> {
         const SectionHeader('Publishing'),
         _soon(AppCard(
           child: Column(children: [
-            SwitchTile('Auto-publish approved videos', s.autoPublish, (v) => _change(() => s.autoPublish = v), subtitle: 'Off by default - you choose each one'),
+            SwitchTile('Auto-publish new videos', s.autoPublish, (v) => _change(() => s.autoPublish = v), subtitle: 'Off by default - you choose each one'),
             Divider(color: C.border),
             SwitchTile('Polite hours only', s.politeHours, (v) => _change(() => s.politeHours = v), subtitle: '8am to 8pm in your timezone'),
           ]),

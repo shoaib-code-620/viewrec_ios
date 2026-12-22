@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'testimonial_player.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../liquid_widgets.dart';
 import '../repo.dart';
 import '../data.dart';
@@ -19,7 +20,6 @@ class VideoDetailScreen extends StatefulWidget {
 }
 
 class _VideoDetailScreenState extends State<VideoDetailScreen> {
-  late bool approved = widget.video.status != 'pending';
   late final transcript = TextEditingController(text: widget.video.transcript);
   late final caption = TextEditingController(text: '"${widget.video.quote}"\n\n- ${widget.video.name}, customer of $myBusiness');
   late String savedTranscript = widget.video.transcript;
@@ -48,6 +48,12 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
     transcript.dispose();
     caption.dispose();
     super.dispose();
+  }
+
+  /// There is no app address for removal requests yet, so this opens the testimonials page on the website.
+  Future<void> _requestRemoval() async {
+    final ok = await launchUrl(Uri.parse('https://viewrec.com/testimonials'), mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && mounted) showMsg(context, "Couldn't open the page. Visit viewrec.com/testimonials in your browser.");
   }
 
   Future<void> _saveTranscript() async {
@@ -159,7 +165,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
               Muted(v.job, size: 13),
             ]),
           ),
-          StatusBadge(approved && v.status == 'pending' ? 'approved' : v.status),
+          StatusBadge(v.status),
         ]),
         const SizedBox(height: 16),
         AppCard(
@@ -183,20 +189,15 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('$words words', style: TextStyle(fontWeight: FontWeight.w700, color: C.muted)),
             const SizedBox(height: 2),
-            const Muted('What was actually said. Correct it before approving if the model misheard.', size: 13),
+            const Muted('What was actually said. Correct it if the model misheard.', size: 13),
             const SizedBox(height: 10),
             Field('Transcript', controller: transcript, lines: 4, onChanged: (_) => setState(() {})),
             if (changed) AppButton(savingTranscript ? 'Saving…' : 'Save transcript', small: true, loading: savingTranscript, onTap: savingTranscript ? null : _saveTranscript),
           ]),
         ),
-        if (!approved) ...[
+        if (v.status == 'appeal' || v.status == 'removed') ...[
           const SizedBox(height: 16),
-          AppButton('Approve video', icon: Icons.check_rounded, onTap: () {
-            setState(() => approved = true);
-            repo.updateVideo(v.id, status: 'approved').catchError((_) {});
-          }),
-          const SizedBox(height: 8),
-          AppButton('Request a re-record', style: BtnStyle.ghost, onTap: () => showMsg(context, 'Re-record request sent')),
+          InfoBanner(v.status == 'appeal' ? 'Your removal request is with ViewRec. They decide whether this review comes down.' : 'ViewRec removed this review. It is no longer shown to anyone.', icon: Icons.gavel_rounded),
         ] else ...[
           const SectionHeader('Post it'),
           AppCard(
@@ -247,6 +248,10 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                     AppButton('Publish to ${chosen.length} ${chosen.length == 1 ? 'destination' : 'destinations'}', icon: Icons.send_rounded, small: true, onTap: chosen.isEmpty || posting ? null : () => _post([for (final d in destinations) if (chosen.contains(d.id)) d.name])),
                   ]),
           ),
+          const SizedBox(height: 16),
+          const Muted('This review is already live. Only ViewRec can take it down, so send them a request if something is wrong.', size: 12.5),
+          const SizedBox(height: 8),
+          AppButton('Request removal on the website', icon: Icons.open_in_new_rounded, style: BtnStyle.ghost, onTap: _requestRemoval),
         ],
         const SizedBox(height: 120),
       ]),
